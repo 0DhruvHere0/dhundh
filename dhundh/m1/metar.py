@@ -1,4 +1,3 @@
-import datetime as dt
 import re
 def parse_amount(text):
     total= 0.0
