@@ -4,3 +4,4 @@ SAMPLE_START= "2019-10-01T00:00:00Z"
 SAMPLE_END= "2020-03-01T00:00:00Z"
 RAW_DIR= "data/raw"
 DATA_COLUMNS= "vsby,metar"
+WINTERS= [ (f"{y}-11-01T00:00:00Z", f"{y+1}-03-01T00:00:00Z") for y in range(2010, 2024) ]

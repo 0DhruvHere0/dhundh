@@ -1,5 +1,5 @@
 import time
-from dhundh.m1 import asos_client
+from dhundh.data_sources import iem_asos as asos_client
 def test_build_query():
     url= asos_client.build_query("VIDP", "s", "e")
     assert url== "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=VIDP&sts=s&ets=e"
@@ -22,7 +22,7 @@ def test_fetch_csv_cache(tmp_path):
     text= asos_client.fetch_csv("http://x", path)
     assert text== "a,b\n1,2"
 def test_fetch_csv_error(tmp_path, monkeypatch):
-    import dhundh.m1.asos_client as client
+    import dhundh.data_sources.iem_asos as client
     monkeypatch.setattr(client, "_last_request", time.time())
     class R:
         status_code= 500
