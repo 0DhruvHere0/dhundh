@@ -2,9 +2,9 @@ import dhundh.m1.asos_client as client
 from dhundh.m1 import audit
 def test_run_audit(monkeypatch):
     rows= [
-     {"station": "VIDP", "vsby": "1/2SM", "metar": "VIDP 000000Z 00000KT"},
-     {"station": "VIDP", "vsby": "2SM", "metar": "VIDP 010000Z 00000KT"},
-     {"station": "VIDP", "vsby": "M", "metar": "VIDP 020000Z 00000KT"},
+     {"station": "VIDP", "valid": "2019-10-01 00:00", "vsby": "1/2SM", "metar": "VIDP 000000Z 00000KT"},
+     {"station": "VIDP", "valid": "2019-10-01 01:00", "vsby": "2SM", "metar": "VIDP 010000Z 00000KT"},
+     {"station": "VIDP", "valid": "2019-10-01 02:00", "vsby": "M", "metar": "VIDP 020000Z 00000KT"},
     ]
     monkeypatch.setattr(client, "fetch_observations", lambda *a, **k: rows)
     monkeypatch.setattr(audit.config, "SAMPLE_START", "2019-10-01T00:00:00Z")
