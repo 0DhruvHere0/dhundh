@@ -17,7 +17,8 @@ def expected_times(start, end):
     return out
 def load_hourly():
     rows= asos_client.fetch_observations(config.STATION, config.SAMPLE_START, config.SAMPLE_END, config.DATA_COLUMNS, config.RAW_DIR, config.NETWORK)
-    series= metar.hourly_resample(rows)
+    base= parse_ts(config.SAMPLE_START)
+    series= metar.hourly_resample(rows, base)
     return { h["time"]: h["visibility_m"] for h in series }
 def classify(vis):
     if vis is None:

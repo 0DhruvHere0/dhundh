@@ -1,3 +1,4 @@
+import datetime as dt
 import re
 def parse_amount(text):
     parts= text.split()
@@ -41,14 +42,18 @@ def row_time(row):
         return None
     t= match.group(1)
     return f"{t[:2]}:{t[2:4]}:{t[4:6]}Z"
-def hourly_resample(observations, freq= "1h"):
+def hourly_resample(observations, base= None):
     hours= {}
     for row in observations:
         t= row_time(row)
         if not t:
             continue
         vis= parse_visibility(row)
-        key= t[:3] + "00:00Z"
+        if base is not None:
+            off= dt.timedelta(hours= int(t[0:2]), minutes= int(t[3:5]), seconds= int(t[6:8]))
+            key= (base+ off).strftime("%Y-%m-%dT%H:00:00Z")
+        else:
+            key= t[:3] + "00:00Z"
         if key not in hours:
             hours[key]= { "time": key, "visibility_m": None }
         if vis is not None:
