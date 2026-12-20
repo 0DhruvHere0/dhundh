@@ -1,0 +1,38 @@
+import json
+from pathlib import Path
+from dhundh.data_processing import features
+from dhundh.models import lgbm
+from dhundh.models import registry
+from dhundh.models.calibration import isotonic_calibration
+from dhundh.models.calibration import select_threshold
+
+
+def run_training(frame, vis, horizons= (12, 24, 36), output_dir= "models"):
+    rows= features.build_feature_frame(frame)
+    models= {}
+    for horizon in horizons:
+        X= []
+        y= []
+        for row in rows:
+            target= features.shift_hour_key(row["time"], horizon)
+            value= vis.get(target, None)
+            if value is None:
+                continue
+            X.append(lgbm.row_vector(row))
+            y.append(1 if value< 1000 else 0)
+        if len(X)< 2:
+            continue
+        split, rest= lgbm.chronological_split(y)
+        X_train= [X[i] for i in split]
+        y_train= [y[i] for i in split]
+        X_val= [X[i] for i in rest]
+        y_val= [y[i] for i in rest]
+        booster= lgbm.train_classifier(X_train, y_train)
+        raw_val= booster.predict(X_val)
+        calibrated= isotonic_calibration(y_val, raw_val)
+        threshold= select_threshold(y_val, calibrated)
+        name= f"model_h{horizon}"
+        path= Path(output_dir)/ f"{name}.txt"
+        registry.save_model(booster, path)
+        models[horizon]= {"threshold": threshold, "calibrated": True}
+    return models
