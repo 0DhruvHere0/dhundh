@@ -22,17 +22,25 @@ def cache_path_for(station, sts, ets, data= None, cache_dir= "data/raw"):
     if data:
         name= f"{name}_{data.replace(',', '_')}"
     return Path(cache_dir) / f"{name}.csv"
-def fetch_csv(url, cache_path):
+def fetch_csv(url, cache_path, attempts= 3):
     if cache_path.exists():
         return cache_path.read_text()
     throttle()
-    response= requests.get(url, timeout=30)
-    if response.status_code!= 200:
-        raise RuntimeError(f"HTTP {response.status_code} for {url}")
-    text= response.text
-    cache_path.parent.mkdir(parents= True, exist_ok=True)
-    cache_path.write_text(text)
-    return text
+    last= None
+    for _ in range(attempts):
+        try:
+            response= requests.get(url, timeout=30)
+            if response.status_code!= 200:
+                raise RuntimeError(f"HTTP {response.status_code} for {url}")
+            text= response.text
+            cache_path.parent.mkdir(parents= True, exist_ok=True)
+            cache_path.write_text(text)
+            return text
+        except RuntimeError:
+            raise
+        except requests.RequestException as e:
+            last= e
+    raise RuntimeError(f"Failed to fetch {url}: {last}")
 def parse_rows(text):
     return list(csv.DictReader(text.splitlines()))
 def fetch_observations(station, sts, ets, data= None, cache_dir= "data/raw", network= None):

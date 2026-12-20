@@ -32,3 +32,22 @@ def test_fetch_csv_error(tmp_path, monkeypatch):
         assert False
     except RuntimeError as e:
         assert "HTTP 500" in str(e)
+
+
+def test_fetch_csv_retries_on_connection_error(tmp_path, monkeypatch):
+    import requests
+    import dhundh.data_sources.iem_asos as client
+    calls= [0]
+    class Flaky:
+        status_code= 200
+        text= "a,b\n1,2"
+    def fake_get(url, timeout):
+        calls[0]+= 1
+        if calls[0]< 3:
+            raise requests.ConnectionError("reset")
+        return Flaky()
+    monkeypatch.setattr(client.requests, "get", fake_get)
+    path= tmp_path/"c.csv"
+    text= client.fetch_csv("http://x", path)
+    assert text== "a,b\n1,2"
+    assert path.exists()

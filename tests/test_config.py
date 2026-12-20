@@ -1,4 +1,6 @@
-from dhundh.m1 import config
+from dhundh import config
+
+
 def test_config():
     assert config.STATION== "VIDP"
     assert config.NETWORK== "IN__ASOS"
@@ -6,3 +8,4 @@ def test_config():
     assert config.SAMPLE_END== "2020-03-01T00:00:00Z"
     assert config.RAW_DIR== "data/raw"
     assert config.DATA_COLUMNS== "vsby,metar"
+    assert len(config.WINTERS)== 14

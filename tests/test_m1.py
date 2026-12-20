@@ -1,5 +1,7 @@
-from dhundh.m1 import audit
-from dhundh.m1 import metar
+from dhundh.data_processing import metar
+from dhundh.pipelines import metar_audit as audit
+
+
 def test_visibility_conversion():
     value= metar.parse_visibility({"vsby": "1/2SM"})
     assert abs(value- 804.672) < 1e-6
