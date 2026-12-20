@@ -1,1 +1,8 @@
 requests
+numpy
+pandas
+pyarrow
+pytest
+xarray
+lightgbm
+sqlalchemy
