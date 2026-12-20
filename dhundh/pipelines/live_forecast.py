@@ -1,0 +1,114 @@
+import datetime as dt
+
+from dhundh import config
+from dhundh.data_processing import features
+from dhundh.models import lgbm
+from dhundh.models import registry
+
+
+def now_utc():
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def parse_now(now):
+    if isinstance(now, str):
+        return dt.datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo= dt.timezone.utc)
+    return now
+
+
+def issue_times(now=None, step_hours= 6, count= 4):
+    now= parse_now(now or now_utc())
+    current= now.replace(minute= 0, second= 0, microsecond= 0)
+    times= []
+    for _ in range(count):
+        times.append(current.strftime("%Y-%m-%dT%H:00:00Z"))
+        current= current - dt.timedelta(hours= step_hours)
+    return list(reversed(times))
+
+
+def frame_from_rows(rows, upto=None):
+    frame= {}
+    for row in rows:
+        key= row.get("time", None)
+        if not key:
+            continue
+        if upto is not None and key> upto:
+            continue
+        entry= frame.setdefault(key, {})
+        for var in row:
+            if var== "time":
+                continue
+            value= row.get(var, None)
+            if value is not None:
+                entry[var]= value
+    return frame
+
+
+def load_model_for(models_dir, horizon):
+    path= models_dir / f"model_h{horizon}.txt"
+    if not path.exists():
+        return None, None
+    try:
+        booster= registry.load_model(path)
+    except Exception:
+        return None, None
+    return booster, "lightgbm"
+
+
+def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "models", fetcher=None, model_loader=None):
+    from pathlib import Path
+    from dhundh.data_sources import open_meteo
+    now= now or now_utc()
+    if locations is None:
+        locations= config.LIVE_LOCATIONS
+    if horizons is None:
+        horizons= config.LIVE_HORIZONS
+    times= issue_times(now, count= 4)
+    min_time= times[0]
+    max_time= times[-1]
+    records= []
+    seen= set()
+    for location in locations:
+        name, lat, lon= location[0], location[1], location[2]
+        end_time= f"{max_time[:10]}T23:00:00Z"
+        try:
+            if fetcher is not None:
+                rows= fetcher(lat= lat, lon= lon, start= min_time, end= end_time)
+            else:
+                rows= open_meteo.fetch_hourly(lat= lat, lon= lon, start= min_time, end= end_time)
+        except Exception:
+            records.append({"location": name, "error": "fetch_failed"})
+            continue
+        for issue in times:
+            upto= frame_from_rows(rows, upto= issue)
+            feature_rows= features.build_feature_frame(upto)
+            row= feature_rows[-1] if feature_rows else None
+            for horizon in horizons:
+                target= features.shift_hour_key(issue, horizon)
+                if target is None:
+                    continue
+                key= (name, issue, horizon)
+                if key in seen:
+                    continue
+                seen.add(key)
+                record= {
+                    "location": name,
+                    "issue_time": issue,
+                    "target_time": target,
+                    "horizon": horizon,
+                    "model_version": None,
+                    "probability": None,
+                    "model_available": False,
+                    "data_available": True,
+                }
+                if row is not None:
+                    loader= model_loader or (lambda name, horizon, models_dir: load_model_for(Path(models_dir), horizon))
+                    booster, version= loader(name, horizon, models_dir)
+                    if booster is not None:
+                        vector= lgbm.row_vector(row)
+                        prob= booster.predict([vector])[0]
+                        record["probability"]= float(prob)
+                        record["model_available"]= True
+                        record["model_version"]= version
+                records.append(record)
+    return records
