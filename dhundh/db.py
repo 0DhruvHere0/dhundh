@@ -1,0 +1,136 @@
+import os
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    create_engine,
+    insert,
+    select,
+)
+from sqlalchemy.orm import declarative_base
+
+Base= declarative_base()
+
+
+def get_engine(url=None):
+    if url is None:
+        url= os.environ.get("DATABASE_URL")
+        if not url:
+            url= os.environ.get("NEON_DATABASE_URL")
+        if not url:
+            raise RuntimeError("database url not configured (set DATABASE_URL or NEON_DATABASE_URL)")
+    return create_engine(url)
+
+
+def init_db(engine=None):
+    if engine is None:
+        engine= get_engine()
+    Base.metadata.create_all(engine)
+    return engine
+
+
+def utcnow():
+    return datetime.now(timezone.utc)
+
+
+class Station(Base):
+    __tablename__ = "stations"
+    id= Column(Integer, primary_key=True)
+    name= Column(String, unique= True, nullable= False)
+    latitude= Column(Float)
+    longitude= Column(Float)
+
+
+class Observation(Base):
+    __tablename__ = "observations"
+    id= Column(Integer, primary_key=True)
+    station_id= Column(Integer, ForeignKey("stations.id"))
+    observed_at= Column(DateTime)
+    temperature= Column(Float)
+    dew_point= Column(Float)
+    wind_speed= Column(Float)
+    cloud_cover= Column(Float)
+    vsby= Column(String)
+    __table_args__= (Index("ix_observations_station_time", "station_id", "observed_at"),)
+
+
+class ForecastInput(Base):
+    __tablename__ = "forecast_inputs"
+    id= Column(Integer, primary_key=True)
+    station_id= Column(Integer, ForeignKey("stations.id"))
+    issue_time= Column(DateTime)
+    t2m= Column(Float)
+    d2m= Column(Float)
+    u= Column(Float)
+    v= Column(Float)
+    blh= Column(Float)
+    lcc= Column(Float)
+    __table_args__= (Index("ix_forecast_inputs_station_issue", "station_id", "issue_time"),)
+
+
+class Prediction(Base):
+    __tablename__ = "predictions"
+    id= Column(Integer, primary_key=True)
+    station_id= Column(Integer, ForeignKey("stations.id"))
+    issue_time= Column(DateTime)
+    target_time= Column(DateTime)
+    horizon= Column(Integer)
+    probability= Column(Float)
+    threshold= Column(Float)
+    model_version= Column(String)
+    __table_args__= (UniqueConstraint("station_id", "issue_time", "horizon"),)
+
+
+class VerificationResult(Base):
+    __tablename__ = "verification_results"
+    id= Column(Integer, primary_key=True)
+    prediction_id= Column(Integer, ForeignKey("predictions.id"))
+    observed_at= Column(DateTime)
+    hit= Column(Integer)
+    missed= Column(Integer)
+    false_alarm= Column(Integer)
+    correct_negative= Column(Integer)
+
+
+def add_station(name, latitude=None, longitude=None):
+    engine= get_engine()
+    with engine.begin() as connection:
+        connection.execute(insert(Station).values(name= name, latitude= latitude, longitude= longitude))
+        return connection.execute(select(Station).where(Station.name == name)).first()
+
+
+def add_observation(station, observed_at, temperature=None, dew_point=None, wind_speed=None, cloud_cover=None, vsby=None):
+    engine= get_engine()
+    with engine.begin() as connection:
+        connection.execute(insert(Observation).values(station_id= station.id, observed_at= observed_at, temperature= temperature, dew_point= dew_point, wind_speed= wind_speed, cloud_cover= cloud_cover, vsby= vsby))
+
+
+def add_forecast_input(station, issue_time, t2m=None, d2m=None, u=None, v=None, blh=None, lcc=None):
+    engine= get_engine()
+    with engine.begin() as connection:
+        connection.execute(insert(ForecastInput).values(station_id= station.id, issue_time= issue_time, t2m= t2m, d2m= d2m, u= u, v= v, blh= blh, lcc= lcc))
+
+
+def add_prediction(station, issue_time, target_time, horizon, probability, threshold, model_version):
+    engine= get_engine()
+    with engine.begin() as connection:
+        existing= connection.execute(select(Prediction).where(Prediction.station_id == station.id, Prediction.issue_time == issue_time, Prediction.horizon == horizon)).first()
+        if existing is not None:
+            return existing
+        connection.execute(insert(Prediction).values(station_id= station.id, issue_time= issue_time, target_time= target_time, horizon= horizon, probability= probability, threshold= threshold, model_version= model_version))
+    query= select(Prediction).where(Prediction.station_id == station.id, Prediction.issue_time == issue_time, Prediction.horizon == horizon)
+    with engine.connect() as connection:
+        return connection.execute(query).first()
+
+
+def add_verification(prediction_id, observed_at, hit= 0, missed= 0, false_alarm= 0, correct_negative= 0):
+    engine= get_engine()
+    with engine.begin() as connection:
+        connection.execute(insert(VerificationResult).values(prediction_id= prediction_id, observed_at= observed_at, hit= hit, missed= missed, false_alarm= false_alarm, correct_negative= correct_negative))
