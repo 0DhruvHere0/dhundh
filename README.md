@@ -1,0 +1,75 @@
+# Dhundh
+
+Historical and live fog forecasting for the VIDP station (India).
+
+## Setup
+
+- Python 3.11+ with the project virtual environment: `.venv`
+- Install dependencies: `pip install -r requirements.txt` (currently: requests, numpy, pandas, pyarrow, pytest, xarray, lightgbm, sqlalchemy)
+- Note: the LightGBM macOS wheel installed here currently fails to load its native library (missing `libomp`). LightGBM imports degrade to "unavailable" and model training/loading is skipped; tests use mocks. On Linux this is generally not an issue.
+
+## Usage
+
+Run the existing METAR/ASOS audit pipeline:
+
+```
+.venv/bin/python scripts/run_metar_audit.py
+```
+
+Regenerate winter reports:
+
+```
+.venv/bin/python -m dhundh.pipelines.metar_audit
+```
+
+Train LightGBM models for the 12h, 24h and 36h horizons (uses shared M3 feature frames; target = issue time + horizon):
+
+```
+.venv/bin/python scripts/train_models.py
+```
+
+Build the static dashboard snapshot (reads `data/processed/winter_reports.json`):
+
+```
+.venv/bin/python scripts/build_dashboard_snapshot.py
+```
+
+Serve the frontend (static files; any static server works, e.g. `python -m http.server`):
+
+```
+cd frontend && python -m http.server 8000
+```
+
+## Configuration
+
+`dhundh/config.py` holds all settings: station, sample window, winter windows, ERA5 coordinates/variables, Open-Meteo location and live horizons (12, 24, 36).
+
+## Environment variables
+
+- `CDS_API_TOKEN`: required for Copernicus ERA5 CDS ingestion (unverified here).
+- `DATABASE_URL` or `NEON_DATABASE_URL`: required for the SQLAlchemy database layer (Neon PostgreSQL in production; unverified here).
+- No other credentials are required.
+
+## Layout
+
+- `dhundh/config.py` — configuration
+- `dhundh/data_sources/` — network data sources (IEM ASOS, Copernicus ERA5 CDS, Open-Meteo GFS)
+- `dhundh/data_processing/` — metar parsing, observation loading, ERA5 dataset loading, feature engineering (M3)
+- `dhundh/models/` — LightGBM wrappers, isotonic calibration, threshold selection, artifact registry
+- `dhundh/evaluation/` — metrics (PR-AUC, precision, recall, FAR, Brier, reliability), event-level evaluation, bootstrap CIs by day, input distribution comparison
+- `dhundh/pipelines/` — audit, live forecast pipelines
+- `dhundh/db.py` — SQLAlchemy models (stations, observations, forecast inputs, predictions, verification results)
+- `scripts/` — runnable entry points
+- `frontend/` — static dashboard (Leaflet, dark charcoal with warm orange accents)
+- `tests/` — unit tests (mocked external dependencies)
+
+## Unverified integrations
+
+- ERA5 CDS ingestion: requires a CDS API token; no credentials were available, so ingestion is implemented but not exercised.
+- LightGBM training/loading: the installed binary could not load on this machine; training is mocked in tests and real training is unverified.
+- Neon PostgreSQL: database layer implemented with env-var configuration; integration tests use SQLite.
+- Open-Meteo live forecast: network fetch code is implemented; live run not exercised.
+
+## Data
+
+Raw data is kept outside Git under `data/raw`, processed data under `data/processed`. Winter reports are written to `data/processed/winter_reports.json`.

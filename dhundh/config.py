@@ -15,3 +15,4 @@ OPEN_METEO_LON= 78.0
 OPEN_METEO_VARS= ["t2m", "d2m", "u", "v", "blh", "lcc"]
 LIVE_LOCATIONS= [ ("VIDP", OPEN_METEO_LAT, OPEN_METEO_LON) ]
 LIVE_HORIZONS= (12, 24, 36)
+PROCESSED_DIR= "data/processed"

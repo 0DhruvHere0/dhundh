@@ -1,0 +1,37 @@
+{
+ "locations": [
+  {
+   "name": "VIDP",
+   "latitude": 38.0,
+   "longitude": 78.0,
+   "current_weather": {
+    "available": false,
+    "observed_at": null,
+    "temperature": null,
+    "dew_point": null,
+    "wind_speed": null,
+    "cloud_cover": null,
+    "stale": true
+   },
+   "fog_probabilities": {
+    "12h": null,
+    "24h": null,
+    "36h": null,
+    "available": false
+   },
+   "forecast_hours": [],
+   "alerts": [
+    {
+     "season": "2010-2023",
+     "fog_hours": 13196,
+     "coverage_pct": 94.6
+    }
+   ],
+   "models": {
+    "version": null,
+    "available": false
+   }
+  }
+ ],
+ "generated_at": "2026-12-20T14:24:39Z"
+}

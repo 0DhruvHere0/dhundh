@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dhundh Weather Intelligence Dashboard</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+<header>
+  <h1>Dhundh Weather Intelligence</h1>
+  <div class="header-sub">Historical fog analysis with live model outputs (static snapshot)</div>
+</header>
+<div id="layout">
+  <nav id="nav">
+    <h2>Locations</h2>
+    <div id="location-list"></div>
+    <h2>Horizons</h2>
+    <div id="horizon-list"></div>
+    <h2>Layers</h2>
+    <div id="layer-list"></div>
+  </nav>
+  <main id="map"></main>
+  <aside id="alerts"></aside>
+</div>
+<footer id="timeline"></footer>
+<script src="app.js"></script>
+</body>
+</html>
