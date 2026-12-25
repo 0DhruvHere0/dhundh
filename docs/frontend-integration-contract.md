@@ -105,6 +105,7 @@ Object or `null`. Currently `null`. When M9 verification is run and stored, this
 | `probability` | number \| null | calibrated probability in 0–1; `null` if model unavailable |
 | `model_available` | boolean | whether a model artifact was loaded and used |
 | `data_available` | boolean | whether forecast input data was available for the issue time |
+| `calibrated` | boolean | present and `true` when the persisted isotonic calibration artifact was applied |
 
 ## Timezone conventions
 
@@ -184,7 +185,7 @@ When populated, `verification` will contain (see `dhundh/evaluation/verification
 
 The backend cannot currently generate live prediction snapshots:
 
-- Live fog probabilities require M4 model artifacts (unavailable in this environment: the LightGBM native library does not load here) and an M6 live forecast run over Open-Meteo data (network unverified).
+- Live fog probabilities require M4 model artifacts (unavailable in this environment: the LightGBM native library does not load here) and an M6 live forecast run over Open-Meteo data. Open-Meteo request shape and units were verified, but a trained production model is still unavailable.
 - Current weather and hourly forecast weather require observation data that is not stored in the snapshot source.
 
 The live prediction records required by `live[]` would come from `dhundh/pipelines/live_forecast.py` run with model artifacts in `models/` and forecast inputs from Open-Meteo; none of these are currently available.

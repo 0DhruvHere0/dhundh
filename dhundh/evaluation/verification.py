@@ -29,6 +29,24 @@ def prediction_label(record):
     return 1 if probability>= threshold else 0
 
 
+def events_match(predicted, observed):
+    matched_pred=set()
+    matched_observed=set()
+    for predicted_index, predicted_event in enumerate(predicted):
+        predicted_start= dt.datetime.strptime(predicted_event[0], "%Y-%m-%dT%H:%M:%SZ")
+        predicted_end= dt.datetime.strptime(predicted_event[-1], "%Y-%m-%dT%H:%M:%SZ")
+        for observed_index, observed_event in enumerate(observed):
+            if observed_index in matched_observed:
+                continue
+            observed_start= dt.datetime.strptime(observed_event[0], "%Y-%m-%dT%H:%M:%SZ")
+            observed_end= dt.datetime.strptime(observed_event[-1], "%Y-%m-%dT%H:%M:%SZ")
+            if predicted_start<= observed_end and observed_start<= predicted_end:
+                matched_pred.add(predicted_index)
+                matched_observed.add(observed_index)
+                break
+    return len(matched_pred), len(matched_observed)
+
+
 def baseline_label(record, observations):
     target= record.get("target_time", None)
     if not target:
@@ -81,10 +99,9 @@ def verify_predictions(predictions, observations):
                 baseline_tn+= 1
     pred_events= build_events(pred_times)
     obs_events= build_events(obs_fog_times)
-    pred_starts= set(event[0] for event in pred_events)
-    matched= sum(1 for event in obs_events if event[0] in pred_starts)
-    event_precision= matched/len(pred_events) if pred_events else None
-    event_recall= matched/len(obs_events) if obs_events else None
+    matched_predicted, matched_observed= events_match(pred_events, obs_events)
+    event_precision= matched_predicted/len(pred_events) if pred_events else None
+    event_recall= matched_observed/len(obs_events) if obs_events else None
     total= tp+ fp+ fn+ tn
     precision= tp/(tp+ fp) if (tp+ fp) else None
     recall= tp/(tp+ fn) if (tp+ fn) else None

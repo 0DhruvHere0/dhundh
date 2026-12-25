@@ -25,3 +25,13 @@ def save_metadata(models, path):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent= 1))
     return payload
+
+
+def load_metadata(path):
+    path= Path(path)
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}

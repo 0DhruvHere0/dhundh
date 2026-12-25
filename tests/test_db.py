@@ -52,6 +52,17 @@ def test_observations_forecast_inputs_and_verification(engine):
         assert rows[0].hit== 1
 
 
+def test_observation_and_forecast_input_writes_are_idempotent(engine):
+    station= db.add_station("VIDP", 28.56667, 77.11667)
+    observed= dt.datetime(2024, 1, 1, 0, 0, tzinfo= dt.timezone.utc)
+    first= db.add_observation(station, observed, vsby="2SM")
+    second= db.add_observation(station, observed, vsby="1SM")
+    first_input= db.add_forecast_input(station, observed, t2m=10.0)
+    second_input= db.add_forecast_input(station, observed, t2m=11.0)
+    assert first.id== second.id
+    assert first_input.id== second_input.id
+
+
 def test_get_engine_requires_url(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising= False)
     monkeypatch.delenv("NEON_DATABASE_URL", raising= False)

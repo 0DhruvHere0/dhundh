@@ -59,7 +59,7 @@ class Observation(Base):
     wind_speed= Column(Float)
     cloud_cover= Column(Float)
     vsby= Column(String)
-    __table_args__= (Index("ix_observations_station_time", "station_id", "observed_at"),)
+    __table_args__= (Index("ix_observations_station_time", "station_id", "observed_at"), UniqueConstraint("station_id", "observed_at"))
 
 
 class ForecastInput(Base):
@@ -73,7 +73,7 @@ class ForecastInput(Base):
     v= Column(Float)
     blh= Column(Float)
     lcc= Column(Float)
-    __table_args__= (Index("ix_forecast_inputs_station_issue", "station_id", "issue_time"),)
+    __table_args__= (Index("ix_forecast_inputs_station_issue", "station_id", "issue_time"), UniqueConstraint("station_id", "issue_time"))
 
 
 class Prediction(Base):
@@ -111,13 +111,29 @@ def add_station(name, latitude=None, longitude=None):
 def add_observation(station, observed_at, temperature=None, dew_point=None, wind_speed=None, cloud_cover=None, vsby=None):
     engine= get_engine()
     with engine.begin() as connection:
-        connection.execute(insert(Observation).values(station_id= station.id, observed_at= observed_at, temperature= temperature, dew_point= dew_point, wind_speed= wind_speed, cloud_cover= cloud_cover, vsby= vsby))
+        existing= connection.execute(select(Observation).where(Observation.station_id == station.id, Observation.observed_at == observed_at)).first()
+        if existing is not None:
+            return existing
+        try:
+            connection.execute(insert(Observation).values(station_id= station.id, observed_at= observed_at, temperature= temperature, dew_point= dew_point, wind_speed= wind_speed, cloud_cover= cloud_cover, vsby= vsby))
+        except IntegrityError:
+            pass
+    with engine.connect() as connection:
+        return connection.execute(select(Observation).where(Observation.station_id == station.id, Observation.observed_at == observed_at)).first()
 
 
 def add_forecast_input(station, issue_time, t2m=None, d2m=None, u=None, v=None, blh=None, lcc=None):
     engine= get_engine()
     with engine.begin() as connection:
-        connection.execute(insert(ForecastInput).values(station_id= station.id, issue_time= issue_time, t2m= t2m, d2m= d2m, u= u, v= v, blh= blh, lcc= lcc))
+        existing= connection.execute(select(ForecastInput).where(ForecastInput.station_id == station.id, ForecastInput.issue_time == issue_time)).first()
+        if existing is not None:
+            return existing
+        try:
+            connection.execute(insert(ForecastInput).values(station_id= station.id, issue_time= issue_time, t2m= t2m, d2m= d2m, u= u, v= v, blh= blh, lcc= lcc))
+        except IntegrityError:
+            pass
+    with engine.connect() as connection:
+        return connection.execute(select(ForecastInput).where(ForecastInput.station_id == station.id, ForecastInput.issue_time == issue_time)).first()
 
 
 def add_prediction(station, issue_time, target_time, horizon, probability, threshold, model_version):

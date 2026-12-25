@@ -60,7 +60,7 @@ cd frontend && python -m http.server 8000
 - `dhundh/pipelines/` — audit, live forecast pipelines
 - `dhundh/db.py` — SQLAlchemy models (stations, observations, forecast inputs, predictions, verification results)
 - `scripts/` — runnable entry points
-- `frontend/` — static dashboard (Leaflet, dark charcoal with warm orange accents)
+- `frontend/` — static dashboard (Leaflet, dark weather-intelligence workspace with overview, forecast, historical, performance and about views)
 - `tests/` — unit tests (mocked external dependencies)
 
 ## Unverified integrations
@@ -68,7 +68,11 @@ cd frontend && python -m http.server 8000
 - ERA5 CDS ingestion: requires a CDS API token; no credentials were available, so ingestion is implemented but not exercised.
 - LightGBM training/loading: the installed binary could not load on this machine; training is mocked in tests and real training is unverified.
 - Neon PostgreSQL: database layer implemented with env-var configuration; integration tests use SQLite.
-- Open-Meteo live forecast: network fetch code is implemented; live run not exercised.
+- Open-Meteo live forecast: the VIDP request shape, variables and units were verified against the provider; live model inference remains unavailable without trained artifacts.
+
+## Static deployment
+
+The deployable output is the `frontend/` directory. It contains no server-side runtime dependency. Generate a current snapshot before deployment, then publish the directory with Cloudflare Pages using no build command and `frontend` as the output directory when configuring from the repository root. The browser reads `snapshot.json` relative to `index.html` and shows explicit unavailable states when live records or model artifacts are absent.
 
 ## Data
 

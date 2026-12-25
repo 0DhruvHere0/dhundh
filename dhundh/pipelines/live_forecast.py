@@ -4,6 +4,7 @@ from dhundh import config
 from dhundh.data_processing import features
 from dhundh.models import lgbm
 from dhundh.models import registry
+from dhundh.models.calibration import apply_isotonic
 
 
 def now_utc():
@@ -104,13 +105,20 @@ def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "mode
                     "probability": None,
                     "model_available": False,
                     "data_available": data_available,
+                    "calibrated": False,
                 }
                 if row is not None and data_available:
                     loader= model_loader or (lambda name, horizon, models_dir: load_model_for(Path(models_dir), horizon))
                     booster, version= loader(name, horizon, models_dir)
                     if booster is not None:
                         vector= lgbm.row_vector(row)
-                        prob= booster.predict([vector])[0]
+                        prob= float(booster.predict([vector])[0])
+                        metadata= registry.load_metadata(Path(models_dir)/"metadata.json")
+                        model_metadata= metadata.get("models", {}).get(str(horizon), metadata.get("models", {}).get(horizon, {}))
+                        calibrated= apply_isotonic(model_metadata.get("calibrator"), prob)
+                        if calibrated is not None:
+                            prob= calibrated
+                            record["calibrated"]= True
                         record["probability"]= float(prob)
                         record["model_available"]= True
                         record["model_version"]= version

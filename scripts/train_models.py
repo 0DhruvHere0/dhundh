@@ -1,8 +1,8 @@
-import json
 from pathlib import Path
 from dhundh.data_processing import features
 from dhundh.models import lgbm
 from dhundh.models import registry
+from dhundh.models.calibration import fit_isotonic
 from dhundh.models.calibration import isotonic_calibration
 from dhundh.models.calibration import select_threshold
 
@@ -29,10 +29,13 @@ def run_training(frame, vis, horizons= (12, 24, 36), output_dir= "models"):
         y_val= [y[i] for i in rest]
         booster= lgbm.train_classifier(X_train, y_train)
         raw_val= booster.predict(X_val)
+        calibrator= fit_isotonic(y_val, raw_val)
         calibrated= isotonic_calibration(y_val, raw_val)
         threshold= select_threshold(y_val, calibrated)
         name= f"model_h{horizon}"
         path= Path(output_dir)/ f"{name}.txt"
         registry.save_model(booster, path)
-        models[horizon]= {"threshold": threshold, "calibrated": True}
+        models[horizon]= {"threshold": threshold, "calibrated": True, "calibrator": calibrator}
+    if models:
+        registry.save_metadata(models, Path(output_dir)/"metadata.json")
     return models

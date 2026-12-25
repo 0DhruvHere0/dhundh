@@ -42,6 +42,11 @@ def test_isotonic_calibration_is_monotonic():
     assert out[0]<= out[1]<= out[2]<= out[3]
 
 
+def test_isotonic_calibrator_can_be_applied_to_new_probability():
+    calibrator= calibration.fit_isotonic([0, 0, 1, 1], [0.1, 0.2, 0.8, 0.9])
+    assert calibration.apply_isotonic(calibrator, 0.85)== 1.0
+
+
 def test_select_threshold():
     y_true= [0, 0, 1, 1]
     y_proba= [0.1, 0.2, 0.8, 0.9]

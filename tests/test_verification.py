@@ -52,6 +52,20 @@ def test_baseline_false_positive_and_false_negative_are_not_swapped():
     assert report["baseline"]["fp"]== 0
 
 
+def test_event_matching_accepts_partial_overlap():
+    observations={
+        "2024-01-01T01:00:00Z":"fog",
+        "2024-01-01T02:00:00Z":"fog",
+    }
+    predictions=[
+        {"target_time":"2024-01-01T00:00:00Z","probability":0.9,"threshold":0.5},
+        {"target_time":"2024-01-01T01:00:00Z","probability":0.9,"threshold":0.5},
+    ]
+    report= verification.verify_predictions(predictions, observations)
+    assert report["event_precision"]== 1.0
+    assert report["event_recall"]== 1.0
+
+
 def test_load_fog_observations_missing_is_unknown():
     observations= verification.load_fog_observations("2024-01-01T00:00:00Z", "2024-01-01T23:00:00Z", network= False, cache_dir= None, data= "vsby")
     for key, value in observations.items():

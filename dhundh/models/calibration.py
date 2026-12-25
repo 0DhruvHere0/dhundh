@@ -1,4 +1,4 @@
-def isotonic_calibration(y_true, y_proba):
+def fit_isotonic(y_true, y_proba):
     n= len(y_proba)
     order= sorted(range(n), key=lambda i: y_proba[i])
     x= [y_proba[i] for i in order]
@@ -10,14 +10,31 @@ def isotonic_calibration(y_true, y_proba):
             a= blocks.pop()
             b= blocks.pop()
             blocks.append([b[0], b[1]+a[1], b[2]+a[2], b[3]+a[3]])
-    out= [0.0]*n
-    for start, sum_x, sum_y, count in blocks:
-        mean= sum_y/count
-        for i in range(start, start+count):
-            out[i]= mean
-    result= [0.0]*n
-    for pos, i in enumerate(order):
-        result[i]= out[pos]
+    return {"breakpoints": [x[start+count-1] for start, sum_x, sum_y, count in blocks], "values": [sum_y/count for start, sum_x, sum_y, count in blocks]}
+
+
+def apply_isotonic(calibrator, probability):
+    if not calibrator or probability is None:
+        return None
+    breakpoints= calibrator.get("breakpoints", [])
+    values= calibrator.get("values", [])
+    if not breakpoints or not values:
+        return None
+    index= 0
+    for position, breakpoint in enumerate(breakpoints):
+        if probability>= breakpoint:
+            index= position
+        else:
+            break
+    return float(values[min(index, len(values)-1)])
+
+
+def isotonic_calibration(y_true, y_proba):
+    calibrator= fit_isotonic(y_true, y_proba)
+    out= [apply_isotonic(calibrator, probability) for probability in y_proba]
+    result= [0.0]*len(out)
+    for index, probability in enumerate(out):
+        result[index]= probability
     return result
 
 
