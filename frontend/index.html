@@ -3,93 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#11151a">
+<meta name="theme-color" content="#0c0d0f">
 <title>Dhundh — Fog Intelligence</title>
 <link rel="preconnect" href="https://unpkg.com">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
 <div class="app-shell">
   <aside class="sidebar" aria-label="Dhundh navigation">
-    <div class="brand-block">
-      <div class="brand-mark">D</div>
-      <div>
-        <div class="brand-name">DHUNDH</div>
-        <div class="brand-tagline">See the fog before it arrives.</div>
-      </div>
-    </div>
-    <div class="side-section workspace-section">
-      <div class="section-label">Workspace</div>
-      <button class="nav-item active" type="button"><span>◈</span>Dashboard</button>
-      <button class="nav-item" type="button"><span>⌁</span>Forecast map</button>
-      <button class="nav-item" type="button"><span>▤</span>Historical analysis</button>
-      <button class="nav-item" type="button"><span>⌁</span>Model performance</button>
-    </div>
-    <div class="side-section location-section">
-      <div class="section-label">Stations</div>
-      <div id="location-list" class="location-list"></div>
-    </div>
-    <div class="side-section layers-section">
-      <div class="section-label">Horizon</div>
-      <div id="horizon-list" class="horizon-list"></div>
-    </div>
-    <div class="side-section">
-      <div class="section-label">Layers</div>
-      <div id="layer-list" class="layer-list"></div>
-    </div>
-    <div class="sidebar-footer">
-      <span class="status-dot"></span>
-      <span>Experimental research dashboard</span>
-    </div>
+    <div class="brand-block"><div class="brand-symbol">D</div><div><div class="brand-name">DHUNDH</div><div class="brand-tagline">See the fog before it arrives.</div></div><button id="sidebar-toggle" class="icon-button" type="button" aria-label="Collapse navigation">‹</button></div>
+    <div class="sidebar-user"><span class="user-mark">V</span><div><strong>VIDP ASOS</strong><small>Airport observation proxy</small></div><span class="online-dot"></span></div>
+    <nav class="primary-nav" aria-label="Primary">
+      <button class="nav-item active" data-view="overview" type="button"><span class="nav-icon">⌂</span><span>Overview</span></button>
+      <button class="nav-item" data-view="forecast" type="button"><span class="nav-icon">◉</span><span>Forecast map</span></button>
+      <button class="nav-item" data-view="historical" type="button"><span class="nav-icon">▥</span><span>Historical analysis</span></button>
+      <button class="nav-item" data-view="performance" type="button"><span class="nav-icon">↗</span><span>Model performance</span></button>
+      <button class="nav-item" data-view="about" type="button"><span class="nav-icon">ⓘ</span><span>About Dhundh</span></button>
+    </nav>
+    <div class="side-section station-section"><div class="section-label">STATIONS</div><div id="location-list" class="location-list"></div></div>
+    <div class="side-section horizon-section"><div class="section-label">FORECAST HORIZON</div><div id="horizon-list" class="horizon-list"></div></div>
+    <div class="side-section layer-section"><div class="section-label">MAP LAYERS</div><div id="layer-list" class="layer-list"></div></div>
+    <div class="sidebar-footer"><span class="status-dot"></span><span>Experimental research dashboard</span></div>
   </aside>
-
   <main class="main-content">
-    <header class="topbar">
-      <div>
-        <div class="eyebrow">NATIONAL CAPITAL REGION / WEATHER INTELLIGENCE</div>
-        <h1>Fog outlook</h1>
-      </div>
-      <div class="snapshot-status" id="snapshot-status"></div>
-    </header>
-
-    <section class="map-panel panel">
-      <div class="map-header">
-        <div>
-          <span class="panel-kicker">LIVE VIEW</span>
-          <span class="panel-title">Visibility risk map</span>
-        </div>
-        <div class="map-actions">
-          <div class="map-note"><span class="live-dot"></span>Static snapshot / IST display</div>
-          <button id="map-toggle" class="map-toggle" type="button">Hide map</button>
-        </div>
-      </div>
-      <div id="forecast-map" aria-label="Map showing configured Dhundh locations"></div>
-      <div class="map-legend">
-        <span><i class="legend-swatch unavailable"></i>No forecast</span>
-        <span><i class="legend-swatch low"></i>Low risk</span>
-        <span><i class="legend-swatch medium"></i>Elevated</span>
-        <span><i class="legend-swatch high"></i>High risk</span>
-      </div>
+    <header class="topbar"><div><div class="eyebrow">NATIONAL CAPITAL REGION / WEATHER INTELLIGENCE</div><h1 id="page-title">Fog outlook <span id="page-location">VIDP</span></h1></div><div class="topbar-actions"><div id="snapshot-status" class="snapshot-status"></div><button id="refresh-button" class="outline-button" type="button">Refresh snapshot</button></div></header>
+    <section id="view-overview" class="view active-view">
+      <div class="summary-strip" id="summary-strip"></div>
+      <section class="map-panel panel"><div class="map-header"><div><span class="panel-kicker">LIVE VIEW</span><span class="panel-title">Visibility risk map</span></div><div class="map-actions"><span class="data-note"><span class="live-dot"></span>Static snapshot / IST display</span><button id="map-toggle" class="outline-button compact" type="button">Hide map</button></div></div><div class="map-toolbar"><div class="layer-pills" id="map-layer-pills"></div><label class="map-search"><span>⌕</span><input id="map-search" type="search" placeholder="Search station" aria-label="Search station"></label></div><div id="forecast-map" aria-label="Map showing configured Dhundh locations"></div><div class="map-footer"><div class="map-legend"><span><i class="legend-swatch unavailable"></i>No forecast</span><span><i class="legend-swatch low"></i>Low risk</span><span><i class="legend-swatch medium"></i>Elevated</span><span><i class="legend-swatch high"></i>High risk</span></div><span class="map-source">OpenStreetMap · configured stations only</span></div></section>
+      <section class="detail-grid"><article class="panel selected-panel" id="selected-location"></article><article class="panel weather-panel" id="current-weather"></article></section>
+      <section class="panel timeline-panel" id="timeline"></section>
     </section>
-
-    <section class="detail-grid">
-      <article class="panel selected-panel" id="selected-location"></article>
-      <article class="panel weather-panel" id="current-weather"></article>
-    </section>
-
-    <section class="panel timeline-panel" id="timeline"></section>
+    <section id="view-forecast" class="view"><div class="section-heading"><div><div class="eyebrow">FORECAST WORKSPACE</div><h2>Fog probability by horizon</h2></div><span class="section-status">12h · 24h · 36h</span></div><div class="forecast-board"><div class="panel forecast-board-main" id="forecast-board"></div><div class="panel forecast-explainer"><div class="eyebrow">READING THE MAP</div><h3>Prediction status</h3><p>Dhundh reports calibrated fog probabilities only when a trained model artifact and forecast input are both available.</p><div class="integrity-note"><strong>Historical ≠ live</strong><br>METAR audit totals are never substituted for a future forecast.</div></div></div></section>
+    <section id="view-historical" class="view"><div class="section-heading"><div><div class="eyebrow">M1 / METAR AUDIT</div><h2>Historical analysis</h2></div><span class="section-status">Winter audit</span></div><div class="analytics-grid"><div class="panel analytics-chart" id="historical-chart"></div><div class="panel audit-table-panel" id="audit-table"></div></div></section>
+    <section id="view-performance" class="view"><div class="section-heading"><div><div class="eyebrow">M5 / M9 EVALUATION</div><h2>Model performance</h2></div><span class="section-status">Evidence only</span></div><div class="metrics-grid" id="performance-metrics"></div></section>
+    <section id="view-about" class="view"><div class="section-heading"><div><div class="eyebrow">PROJECT STATUS</div><h2>About Dhundh</h2></div></div><div class="about-grid"><article class="panel about-card"><div class="brand-symbol small">D</div><h3>See the fog before it arrives.</h3><p>Dhundh is an experimental learning project for fog forecasting across Delhi NCR. It combines historical METAR observations with atmospheric model inputs and explicitly separates observations, forecasts and verification.</p></article><article class="panel about-card" id="source-status"></article></div></section>
   </main>
-
-  <aside class="right-rail">
-    <section class="rail-section" id="alerts"></section>
-    <section class="rail-section" id="model-status"></section>
-    <section class="rail-section" id="historical-summary"></section>
-    <section class="rail-section" id="verification-summary"></section>
-  </aside>
+  <aside class="right-rail"><div class="rail-header"><div><div class="eyebrow">ACTIVITY CENTRE</div><h2>Situation room</h2></div><span class="rail-date" id="rail-date"></span></div><section class="rail-section" id="alerts"></section><section class="rail-section" id="model-status"></section><section class="rail-section" id="historical-summary"></section><section class="rail-section" id="verification-summary"></section></aside>
 </div>
 <div id="fatal-error" class="fatal-error" hidden></div>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

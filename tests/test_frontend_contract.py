@@ -46,3 +46,13 @@ def test_snapshot_coordinates_match_config():
     for location in data["locations"]:
         assert location["latitude"]== config.OPEN_METEO_LAT
         assert location["longitude"]== config.OPEN_METEO_LON
+
+
+def test_frontend_contains_all_contract_views_and_mounts():
+    html= (SNAPSHOT.parent/"index.html").read_text()
+    for element_id in ("forecast-map", "selected-location", "current-weather", "timeline", "alerts", "model-status", "historical-summary", "verification-summary", "summary-strip"):
+        assert f'id="{element_id}"' in html
+    for view in ("overview", "forecast", "historical", "performance", "about"):
+        assert f'id="view-{view}"' in html
+    assert 'src="app.js?' in html
+    assert 'href="styles.css?' in html

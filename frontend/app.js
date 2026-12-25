@@ -5,6 +5,8 @@ const state={
   snapshot:null,
   selectedLocation:null,
   selectedHorizon:24,
+  activeView:"overview",
+  search:"",
   mapVisible:localStorage.getItem("dhundh-map-visible")!=="false",
   layers:{fog:true,weather:true,radar:false},
   map:null,
@@ -121,7 +123,7 @@ function renderHorizons(){
 function renderLayers(){
   const host=document.getElementById("layer-list");
   clear(host);
-  const definitions=[["fog","ML fog probability",false],["weather","Current weather",false],["radar","Precipitation radar",true]];
+  const definitions=[["fog","ML fog probability",false],["weather","Current weather",true],["radar","Precipitation radar",true]];
   for (const [key,label,disabled] of definitions){
     const wrapper=element("label",`layer-control${disabled?" disabled":""}`);
     const input=document.createElement("input");
@@ -156,6 +158,7 @@ function renderMap(){
   state.markerLayer.clearLayers();
   const points=[];
   for (const location of locations()){
+    if (state.search&&!(String(location.name||"").toLowerCase().includes(state.search.toLowerCase()))) continue;
     const latitude=asNumber(location.latitude);
     const longitude=asNumber(location.longitude);
     if (latitude===null||longitude===null) continue;
@@ -190,6 +193,66 @@ function toggleMapVisibility(){
   state.mapVisible=!state.mapVisible;
   localStorage.setItem("dhundh-map-visible",String(state.mapVisible));
   renderMapVisibility();
+}
+function renderSummary(){
+  const host=document.getElementById("summary-strip");
+  if (!host) return;
+  clear(host);
+  const location=selected();
+  const result=probabilityFor(location,state.selectedHorizon);
+  const weather=isObject(location?.current_weather)?location.current_weather:{};
+  const model=isObject(location?.models)?location.models:{};
+  const cards=[
+    ["FOG PROBABILITY",result.value===null?"No data":`${Math.round(result.value*100)}%`,`${state.selectedHorizon}h horizon · ${result.value===null?"awaiting model":"live record"}`,result.value===null?"":"orange"],
+    ["CURRENT WEATHER",weather.available===true?"Available":"Unavailable",weather.available===true?formatIST(weather.observed_at):"No live observation",weather.available===true?"green":""],
+    ["MODEL STATUS",model.available===true?"Operational":"Not loaded",model.available===true?`Version ${model.version||"unversioned"}`:"Artifacts unavailable",model.available===true?"green":""],
+    ["DATA FRESHNESS",snapshotIsStale()?"Stale":"Current",formatAge(state.snapshot?.generated_at),snapshotIsStale()?"":"green"],
+  ];
+  cards.forEach(([label,value,meta,kind])=>{const card=element("div","summary-card");card.append(element("div","summary-label",label),element("div",`summary-value ${kind}`,value),element("div","summary-meta",meta));host.append(card);});
+}
+function renderMapPills(){
+  const host=document.getElementById("map-layer-pills");
+  if (!host) return;
+  clear(host);
+  [["fog","ML fog probability",false],["weather","Current weather",true],["radar","Precipitation radar",true]].forEach(([key,label,disabled])=>{const button=element("button",`layer-pill${state.layers[key]&&!disabled?" active":""}`,label);button.type="button";button.disabled=disabled;button.title=disabled?"This layer is not present in the current snapshot":"Toggle map layer";button.addEventListener("click",()=>{if(button.disabled)return;state.layers[key]=!state.layers[key];renderMapPills();renderLayers();renderMap();});host.append(button);});
+}
+function renderForecastView(){
+  const host=document.getElementById("forecast-board");
+  if (!host) return;
+  clear(host);
+  const location=selected();
+  HORIZONS.forEach(horizon=>{const result=probabilityFor(location,horizon);const row=element("div","forecast-row");const label=element("div");label.append(element("div","forecast-row-label",`${horizon} hours`),element("div","forecast-row-meta",result.value===null?"No live prediction record":"Calibrated probability"));const bar=element("div","forecast-bar");const fill=element("span");fill.style.width=result.value===null?"0%":`${Math.round(result.value*100)}%`;if(result.value!==null)fill.style.background=probabilityColor(result.value);bar.append(fill);row.append(label,bar,element("div","forecast-value",result.value===null?"No data":`${Math.round(result.value*100)}%`));host.append(row);});
+}
+function renderHistoricalView(){
+  const location=selected();
+  const history=isObject(location?.historical)?location.historical:null;
+  const chart=document.getElementById("historical-chart");
+  const table=document.getElementById("audit-table");
+  if (!chart||!table) return;
+  clear(chart);clear(table);
+  chart.append(element("div","chart-title","Winter audit composition"),element("div","chart-subtitle",`${location?.name||"Station"} · hourly METAR classification`));
+  if (!history){chart.append(element("div","empty-state","No historical audit summary is available."));table.append(element("div","empty-state","No audit rows are available."));return;}
+  const total=Math.max(1,Number(history.total_hours)||1);const column=element("div","bar-chart");[["clear",history.clear_hours||0],["fog",history.fog_hours||0],["unknown",history.unknown_hours||0]].forEach(([kind,value])=>{const item=element("div","chart-column");const bar=element("div",`chart-bar ${kind}`);bar.style.height=`${Math.max(2,Math.round(Number(value)/total*100))}%`;bar.title=`${kind}: ${value}`;item.append(bar);column.append(item);});chart.append(column);const labels=element("div","chart-labels");["Clear","Fog","Unknown"].forEach(label=>labels.append(element("div","chart-label",label)));chart.append(labels);const legend=element("div","chart-legend","");legend.innerHTML="<span><i class=clear></i>Clear</span><span><i class=fog></i>Fog</span><span><i class=unknown></i>Unknown</span>";chart.append(legend);
+  table.append(element("div","chart-title","Audit summary"));const grid=document.createElement("table");grid.className="audit-table";[["Expected hours",history.total_hours],["Observed hours",history.covered_hours],["Coverage",history.coverage_pct===null?"—":`${history.coverage_pct}%`],["Fog days",Array.isArray(history.fog_days)?history.fog_days.length:"—"],["Fog events",history.fog_event_count],["Zero-visibility reports",history.zero_visibility_observations]].forEach(([label,value])=>{const row=document.createElement("tr");row.append(element("th",null,label),element("td",null,String(value??"—")));grid.append(row);});table.append(grid);
+}
+function renderPerformanceView(){
+  const host=document.getElementById("performance-metrics");
+  if (!host) return;
+  clear(host);const verification=isObject(selected()?.verification)?selected().verification:null;
+  [["PR-AUC","No data","Available after held-out evaluation"],["Precision","No data","Live verification is not populated"],["Recall","No data","Live verification is not populated"],["Brier score","No data","Calibration metrics are not available"],["Event recall","No data","Requires verified prediction events"],["Baseline","No data","Persistence comparison is pending"]].forEach(([label,value,meta])=>{const card=element("article","metric-card");card.append(element("h3",null,label),element("div","big",verification&&verification[label]?String(verification[label]):value),element("p",null,verification?"Reported from the stored verification contract.":meta));host.append(card);});
+}
+function renderSourceStatus(){
+  const host=document.getElementById("source-status");
+  if (!host) return;
+  clear(host);host.append(element("div","eyebrow","DATA SOURCES"),element("h3",null,"Transparent by design"),element("p",null,"Historical labels come from IEM METAR/ASOS. Live forecasts will use Open-Meteo GFS after model artifacts and forecast inputs are available."));const note=element("div","integrity-note");note.append(element("strong",null,"Current state"),document.createTextNode(" The snapshot has historical audit data but no live prediction records."));host.append(note);
+}
+function activateView(view){
+  state.activeView=view;
+  document.querySelectorAll(".view").forEach(item=>item.classList.toggle("active-view",item.id===`view-${view}`));
+  document.querySelectorAll(".nav-item").forEach(item=>item.classList.toggle("active",item.dataset.view===view));
+  if(view==="forecast") renderForecastView();
+  if(view==="historical") renderHistoricalView();
+  if(view==="performance") renderPerformanceView();
 }
 function renderSelectedLocation(){
   const location=selected();
@@ -350,11 +413,13 @@ function renderVerification(){
   host.append(card);
 }
 function renderAll(){
+  renderSummary();
   renderSnapshotStatus();
   renderLocationList();
   renderHorizons();
   renderLayers();
   renderMap();
+  renderMapPills();
   renderMapVisibility();
   renderSelectedLocation();
   renderWeather();
@@ -363,6 +428,12 @@ function renderAll(){
   renderModelStatus();
   renderHistorical();
   renderVerification();
+  renderForecastView();
+  renderHistoricalView();
+  renderPerformanceView();
+  renderSourceStatus();
+  document.getElementById("page-location").textContent=selected()?.name||"—";
+  document.getElementById("rail-date").textContent=new Intl.DateTimeFormat("en-IN",{day:"2-digit",month:"short",year:"numeric",timeZone:"Asia/Kolkata"}).format(new Date());
 }
 async function loadSnapshot(){
   const response=await fetch("snapshot.json",{cache:"no-store"});
@@ -387,6 +458,10 @@ async function init(){
         toggleMapVisibility();
       });
     }
+    document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>activateView(button.dataset.view)));
+    document.getElementById("refresh-button")?.addEventListener("click",async event=>{const button=event.currentTarget;button.disabled=true;button.textContent="Refreshing…";try{state.snapshot=await loadSnapshot();renderAll();}finally{button.disabled=false;button.textContent="Refresh snapshot";}});
+    document.getElementById("map-search")?.addEventListener("input",event=>{state.search=event.target.value.trim();renderMap();});
+    document.getElementById("sidebar-toggle")?.addEventListener("click",()=>document.querySelector(".sidebar")?.classList.toggle("collapsed"));
     renderAll();
   }catch(error){
     const host=document.getElementById("fatal-error");
