@@ -60,6 +60,11 @@ h1{margin:7px 0 0;font-family:Georgia,"Times New Roman",serif;font-size:30px;fon
 .panel-title{font-family:Georgia,"Times New Roman",serif;font-size:17px}
 .map-note{color:var(--muted);font-size:11px}
 .map-note .live-dot{margin-right:7px;background:var(--green)}
+.map-actions{display:flex;align-items:center;gap:12px}
+.map-toggle{padding:6px 10px;border:1px solid var(--line-bright);border-radius:6px;background:transparent;color:var(--muted);font-size:10px;cursor:pointer}
+.map-toggle:hover{border-color:var(--orange);color:var(--orange-bright)}
+.map-panel.is-hidden #forecast-map,.map-panel.is-hidden .map-legend{display:none}
+.map-panel.is-hidden{box-shadow:none}
 #forecast-map{height:clamp(270px,38vh,390px);background:#111820}
 .leaflet-container{font:inherit;background:#111820}
 .leaflet-control-zoom a{background:var(--surface-raised)!important;color:var(--text)!important;border-color:var(--line)!important}
@@ -158,6 +163,8 @@ h1{margin:7px 0 0;font-family:Georgia,"Times New Roman",serif;font-size:30px;fon
   #forecast-map{height:310px}
   .map-header{align-items:flex-start;display:block}
   .map-note{margin-top:8px}
+  .map-actions{align-items:flex-start;display:block}
+  .map-toggle{margin-top:8px}
   .detail-grid{grid-template-columns:1fr}
   .metric-grid{grid-template-columns:repeat(2,1fr)}
   .right-rail{display:block;padding:0 12px 12px}

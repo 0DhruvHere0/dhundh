@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#11151a">
 <title>Dhundh — Fog Intelligence</title>
 <link rel="preconnect" href="https://unpkg.com">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=5">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
@@ -60,7 +60,10 @@
           <span class="panel-kicker">LIVE VIEW</span>
           <span class="panel-title">Visibility risk map</span>
         </div>
-        <div class="map-note"><span class="live-dot"></span>Static snapshot / IST display</div>
+        <div class="map-actions">
+          <div class="map-note"><span class="live-dot"></span>Static snapshot / IST display</div>
+          <button id="map-toggle" class="map-toggle" type="button">Hide map</button>
+        </div>
       </div>
       <div id="forecast-map" aria-label="Map showing configured Dhundh locations"></div>
       <div class="map-legend">
@@ -87,6 +90,6 @@
   </aside>
 </div>
 <div id="fatal-error" class="fatal-error" hidden></div>
-<script src="app.js"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

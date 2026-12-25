@@ -5,6 +5,7 @@ const state={
   snapshot:null,
   selectedLocation:null,
   selectedHorizon:24,
+  mapVisible:true,
   layers:{fog:true,weather:true,radar:false},
   map:null,
   markerLayer:null,
@@ -176,6 +177,15 @@ function renderMap(){
   if (points.length>1) state.map.fitBounds(points,{padding:[30,30]});
   window.setTimeout(()=>state.map.invalidateSize(),50);
 }
+function renderMapVisibility(){
+  const panel=document.querySelector(".map-panel");
+  const button=document.getElementById("map-toggle");
+  if (!panel||!button) return;
+  panel.classList.toggle("is-hidden",!state.mapVisible);
+  button.textContent=state.mapVisible?"Hide map":"Show map";
+  button.setAttribute("aria-expanded",String(state.mapVisible));
+  if (state.mapVisible&&state.map) window.setTimeout(()=>state.map.invalidateSize(),50);
+}
 function renderSelectedLocation(){
   const location=selected();
   const host=document.getElementById("selected-location");
@@ -340,6 +350,7 @@ function renderAll(){
   renderHorizons();
   renderLayers();
   renderMap();
+  renderMapVisibility();
   renderSelectedLocation();
   renderWeather();
   renderTimeline();
@@ -359,6 +370,10 @@ async function init(){
   try{
     state.snapshot=await loadSnapshot();
     state.selectedLocation=locations()[0]?.name||null;
+    document.getElementById("map-toggle")?.addEventListener("click",()=>{
+      state.mapVisible=!state.mapVisible;
+      renderMapVisibility();
+    });
     renderAll();
   }catch(error){
     const host=document.getElementById("fatal-error");
