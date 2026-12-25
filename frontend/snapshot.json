@@ -2,8 +2,8 @@
  "locations": [
   {
    "name": "VIDP",
-   "latitude": 38.0,
-   "longitude": 78.0,
+   "latitude": 28.56667,
+   "longitude": 77.11667,
    "current_weather": {
     "available": false,
     "observed_at": null,
@@ -30,8 +30,20 @@
    "models": {
     "version": null,
     "available": false
-   }
+   },
+   "historical": {
+    "total_hours": 40430,
+    "covered_hours": 38254,
+    "coverage_pct": 94.6,
+    "clear_hours": 24559,
+    "fog_hours": 13196,
+    "unknown_hours": 499,
+    "fog_event_count": 1387,
+    "zero_visibility_observations": 1099
+   },
+   "live": [],
+   "verification": null
   }
  ],
- "generated_at": "2026-12-20T14:24:39Z"
+ "generated_at": "2026-12-25T16:00:26Z"
 }

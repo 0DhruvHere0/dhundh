@@ -47,7 +47,7 @@ Modular layout (Python package `dhundh`):
 
 ## JSON contract
 
-See `docs/frontend-integration-contract.md`. The snapshot is `frontend/snapshot.json`, generated from `data/processed/winter_reports.json`.
+See `docs/frontend-integration-contract.md`. The snapshot is `frontend/snapshot.json`, generated from `data/processed/winter_reports.json`. The contract was corrected and extended: VIDP example coordinates are 28.56667/77.11667; the snapshot schema now includes `historical`, `live` (currently an empty array) and `verification` (currently null); `forecast_hours` contains timestamps only, not weather objects.
 
 ## Real integrations verified
 
@@ -72,3 +72,15 @@ See `docs/frontend-integration-contract.md`. The snapshot is `frontend/snapshot.
 5. M9 verification semantics: baseline definition, unknown handling, event matching.
 6. DB schema: constraint enforcement, duplicate prediction prevention.
 7. Frontend contract conformance and the JSON schema stability of the snapshot.
+
+## Corrections applied (this handoff)
+
+- VIDP coordinates corrected to latitude 28.56667, longitude 77.11667 in config and in the contract examples.
+- `scripts/build_dashboard_snapshot.py` was audited and now emits the stable location schema: `name`, `latitude`, `longitude`, `current_weather`, `fog_probabilities` (12h/24h/36h + `available`), `forecast_hours` (timestamps only), `alerts`, `models`, `historical`, `live`, `verification`.
+- `historical` is the aggregate audit summary from winter reports; `alerts` are per-season activity summaries derived from the same winter reports. They are historical audit data, not live forecast outputs.
+- `live` is currently an empty array and `verification` is currently null; live predictions cannot be generated here (no model artifacts, no populated database).
+- A schema validation test (`tests/test_frontend_contract.py`) checks the generated snapshot against the documented contract.
+
+## Codex responsibilities
+
+Codex owns all frontend development: `frontend/index.html`, `frontend/styles.css`, `frontend/app.js`. Codex performs the independent review of the backend (correctness rules, leakage prevention, evaluation semantics, DB schema, pipeline reliability), refines the visual design and responsive behavior, and connects the frontend to the published JSON snapshot contract. Do not treat this document as a review or approval.

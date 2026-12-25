@@ -3,7 +3,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-sys.path.insert( 0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from dhundh import config
 
@@ -16,6 +16,27 @@ def load_winter_reports():
     if isinstance(data, dict):
         return list(data.values())
     return data
+
+
+def aggregate_historical(reports):
+    total_hours= sum(r.get("total_hours", 0) for r in reports)
+    covered_hours= sum(r.get("covered_hours", 0) for r in reports)
+    fog_hours= sum(r.get("fog_hours", 0) for r in reports)
+    clear_hours= sum(r.get("clear_hours", 0) for r in reports)
+    unknown_hours= sum(r.get("unknown_hours", 0) for r in reports)
+    event_count= sum(len(r.get("fog_events", [])) for r in reports)
+    zero_vis= sum(r.get("zero_visibility_observations", 0) for r in reports)
+    coverage= round(covered_hours* 100.0/total_hours, 1) if total_hours else None
+    return {
+        "total_hours": total_hours,
+        "covered_hours": covered_hours,
+        "coverage_pct": coverage,
+        "clear_hours": clear_hours,
+        "fog_hours": fog_hours,
+        "unknown_hours": unknown_hours,
+        "fog_event_count": event_count,
+        "zero_visibility_observations": zero_vis,
+    }
 
 
 def build_snapshot():
@@ -31,9 +52,13 @@ def build_snapshot():
             "forecast_hours": [],
             "alerts": [],
             "models": {"version": None, "available": False},
+            "historical": None,
+            "live": [],
+            "verification": None,
         }
-        seasons= [r for r in reports if r.get("station") is None or True]
+        seasons= reports
         if seasons:
+            entry["historical"]= aggregate_historical(seasons)
             total_fog= sum(r.get("fog_hours", 0) for r in seasons)
             total_cov= sum(r.get("coverage_pct", 0) for r in seasons)
             entry["alerts"].append({"season": "2010-2023", "fog_hours": total_fog, "coverage_pct": round(total_cov/len(seasons), 1)})
