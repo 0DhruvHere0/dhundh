@@ -203,7 +203,7 @@ function renderSummary(){
   const weather=isObject(location?.current_weather)?location.current_weather:{};
   const model=isObject(location?.models)?location.models:{};
   const cards=[
-    ["FOG PROBABILITY",result.value===null?"No data":`${Math.round(result.value*100)}%`,`${state.selectedHorizon}h horizon · ${result.value===null?"awaiting model":"live record"}`,result.value===null?"":"orange"],
+    ["FOG PROBABILITY",result.value===null?"No data":`${Math.round(result.value*100)}%`,`${state.selectedHorizon}h horizon · ${result.value===null?"awaiting model":result.source==="live"?"live record":"snapshot record"}`,result.value===null?"":"orange"],
     ["CURRENT WEATHER",weather.available===true?"Available":"Unavailable",weather.available===true?formatIST(weather.observed_at):"No live observation",weather.available===true?"green":""],
     ["MODEL STATUS",model.available===true?"Operational":"Not loaded",model.available===true?`Version ${model.version||"unversioned"}`:"Artifacts unavailable",model.available===true?"green":""],
     ["DATA FRESHNESS",snapshotIsStale()?"Stale":"Current",formatAge(state.snapshot?.generated_at),snapshotIsStale()?"":"green"],
@@ -221,7 +221,7 @@ function renderForecastView(){
   if (!host) return;
   clear(host);
   const location=selected();
-  HORIZONS.forEach(horizon=>{const result=probabilityFor(location,horizon);const row=element("div","forecast-row");const label=element("div");label.append(element("div","forecast-row-label",`${horizon} hours`),element("div","forecast-row-meta",result.value===null?"No live prediction record":"Calibrated probability"));const bar=element("div","forecast-bar");const fill=element("span");fill.style.width=result.value===null?"0%":`${Math.round(result.value*100)}%`;if(result.value!==null)fill.style.background=probabilityColor(result.value);bar.append(fill);row.append(label,bar,element("div","forecast-value",result.value===null?"No data":`${Math.round(result.value*100)}%`));host.append(row);});
+  HORIZONS.forEach(horizon=>{const result=probabilityFor(location,horizon);const row=element("div","forecast-row");const label=element("div");label.append(element("div","forecast-row-label",`${horizon} hours`),element("div","forecast-row-meta",result.value===null?"No live prediction record":result.record?.calibrated===true?"Calibrated probability":"Model probability"));const bar=element("div","forecast-bar");const fill=element("span");fill.style.width=result.value===null?"0%":`${Math.round(result.value*100)}%`;if(result.value!==null)fill.style.background=probabilityColor(result.value);bar.append(fill);row.append(label,bar,element("div","forecast-value",result.value===null?"No data":`${Math.round(result.value*100)}%`));host.append(row);});
 }
 function renderHistoricalView(){
   const location=selected();
@@ -239,7 +239,7 @@ function renderPerformanceView(){
   const host=document.getElementById("performance-metrics");
   if (!host) return;
   clear(host);const verification=isObject(selected()?.verification)?selected().verification:null;
-  [["PR-AUC","No data","Available after held-out evaluation"],["Precision","No data","Live verification is not populated"],["Recall","No data","Live verification is not populated"],["Brier score","No data","Calibration metrics are not available"],["Event recall","No data","Requires verified prediction events"],["Baseline","No data","Persistence comparison is pending"]].forEach(([label,value,meta])=>{const card=element("article","metric-card");card.append(element("h3",null,label),element("div","big",verification&&verification[label]?String(verification[label]):value),element("p",null,verification?"Reported from the stored verification contract.":meta));host.append(card);});
+  [["Evaluated predictions","n","Verification is not populated"],["Precision","precision","Live verification is not populated"],["Recall","recall","Live verification is not populated"],["False-alarm rate","false_alarm_rate","Requires verified negatives"],["Event precision","event_precision","Requires verified events"],["Event recall","event_recall","Requires verified events"]].forEach(([label,key,meta])=>{const value=verification&&verification[key]!==null&&verification[key]!==undefined?String(verification[key]):"No data";const card=element("article","metric-card");card.append(element("h3",null,label),element("div","big",value),element("p",null,verification?"Reported from the stored verification contract.":meta));host.append(card);});
 }
 function renderSourceStatus(){
   const host=document.getElementById("source-status");
@@ -459,7 +459,7 @@ async function init(){
       });
     }
     document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>activateView(button.dataset.view)));
-    document.getElementById("refresh-button")?.addEventListener("click",async event=>{const button=event.currentTarget;button.disabled=true;button.textContent="Refreshing…";try{state.snapshot=await loadSnapshot();renderAll();}finally{button.disabled=false;button.textContent="Refresh snapshot";}});
+    document.getElementById("refresh-button")?.addEventListener("click",async event=>{const button=event.currentTarget;button.disabled=true;button.textContent="Refreshing…";try{state.snapshot=await loadSnapshot();renderAll();}catch(error){const status=document.getElementById("snapshot-status");status.className="snapshot-status error";status.textContent=`Refresh failed: ${error.message}`;}finally{button.disabled=false;button.textContent="Refresh snapshot";}});
     document.getElementById("map-search")?.addEventListener("input",event=>{state.search=event.target.value.trim();renderMap();});
     document.getElementById("sidebar-toggle")?.addEventListener("click",()=>document.querySelector(".sidebar")?.classList.toggle("collapsed"));
     renderAll();
