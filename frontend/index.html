@@ -3,29 +3,90 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dhundh Weather Intelligence Dashboard</title>
+<meta name="theme-color" content="#11151a">
+<title>Dhundh — Fog Intelligence</title>
+<link rel="preconnect" href="https://unpkg.com">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
-<header>
-  <h1>Dhundh Weather Intelligence</h1>
-  <div class="header-sub">Historical fog analysis with live model outputs (static snapshot)</div>
-</header>
-<div id="layout">
-  <nav id="nav">
-    <h2>Locations</h2>
-    <div id="location-list"></div>
-    <h2>Horizons</h2>
-    <div id="horizon-list"></div>
-    <h2>Layers</h2>
-    <div id="layer-list"></div>
-  </nav>
-  <main id="map"></main>
-  <aside id="alerts"></aside>
+<div class="app-shell">
+  <aside class="sidebar" aria-label="Dhundh navigation">
+    <div class="brand-block">
+      <div class="brand-mark">D</div>
+      <div>
+        <div class="brand-name">DHUNDH</div>
+        <div class="brand-tagline">See the fog before it arrives.</div>
+      </div>
+    </div>
+    <div class="side-section">
+      <div class="section-label">Workspace</div>
+      <button class="nav-item active" type="button"><span>◈</span>Dashboard</button>
+      <button class="nav-item" type="button"><span>⌁</span>Forecast map</button>
+      <button class="nav-item" type="button"><span>▤</span>Historical analysis</button>
+      <button class="nav-item" type="button"><span>⌁</span>Model performance</button>
+    </div>
+    <div class="side-section location-section">
+      <div class="section-label">Stations</div>
+      <div id="location-list" class="location-list"></div>
+    </div>
+    <div class="side-section">
+      <div class="section-label">Horizon</div>
+      <div id="horizon-list" class="horizon-list"></div>
+    </div>
+    <div class="side-section">
+      <div class="section-label">Layers</div>
+      <div id="layer-list" class="layer-list"></div>
+    </div>
+    <div class="sidebar-footer">
+      <span class="status-dot"></span>
+      <span>Experimental research dashboard</span>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">NATIONAL CAPITAL REGION / WEATHER INTELLIGENCE</div>
+        <h1>Fog outlook</h1>
+      </div>
+      <div class="snapshot-status" id="snapshot-status"></div>
+    </header>
+
+    <section class="map-panel panel">
+      <div class="map-header">
+        <div>
+          <span class="panel-kicker">LIVE VIEW</span>
+          <span class="panel-title">Visibility risk map</span>
+        </div>
+        <div class="map-note"><span class="live-dot"></span>Static snapshot / IST display</div>
+      </div>
+      <div id="forecast-map" aria-label="Map showing configured Dhundh locations"></div>
+      <div class="map-legend">
+        <span><i class="legend-swatch unavailable"></i>No forecast</span>
+        <span><i class="legend-swatch low"></i>Low risk</span>
+        <span><i class="legend-swatch medium"></i>Elevated</span>
+        <span><i class="legend-swatch high"></i>High risk</span>
+      </div>
+    </section>
+
+    <section class="detail-grid">
+      <article class="panel selected-panel" id="selected-location"></article>
+      <article class="panel weather-panel" id="current-weather"></article>
+    </section>
+
+    <section class="panel timeline-panel" id="timeline"></section>
+  </main>
+
+  <aside class="right-rail">
+    <section class="rail-section" id="alerts"></section>
+    <section class="rail-section" id="model-status"></section>
+    <section class="rail-section" id="historical-summary"></section>
+    <section class="rail-section" id="verification-summary"></section>
+  </aside>
 </div>
-<footer id="timeline"></footer>
+<div id="fatal-error" class="fatal-error" hidden></div>
 <script src="app.js"></script>
 </body>
 </html>
