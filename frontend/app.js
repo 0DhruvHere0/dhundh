@@ -186,6 +186,10 @@ function renderMapVisibility(){
   button.setAttribute("aria-expanded",String(state.mapVisible));
   if (state.mapVisible&&state.map) window.setTimeout(()=>state.map.invalidateSize(),50);
 }
+function toggleMapVisibility(){
+  state.mapVisible=!state.mapVisible;
+  renderMapVisibility();
+}
 function renderSelectedLocation(){
   const location=selected();
   const host=document.getElementById("selected-location");
@@ -370,10 +374,18 @@ async function init(){
   try{
     state.snapshot=await loadSnapshot();
     state.selectedLocation=locations()[0]?.name||null;
-    document.getElementById("map-toggle")?.addEventListener("click",()=>{
-      state.mapVisible=!state.mapVisible;
-      renderMapVisibility();
-    });
+    const mapToggle=document.getElementById("map-toggle");
+    if (mapToggle){
+      mapToggle.addEventListener("pointerdown",event=>{
+        event.preventDefault();
+        toggleMapVisibility();
+      });
+      mapToggle.addEventListener("keydown",event=>{
+        if (event.key!=="Enter"&&event.key!==" ") return;
+        event.preventDefault();
+        toggleMapVisibility();
+      });
+    }
     renderAll();
   }catch(error){
     const host=document.getElementById("fatal-error");
