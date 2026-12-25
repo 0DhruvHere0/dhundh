@@ -5,7 +5,7 @@ const state={
   snapshot:null,
   selectedLocation:null,
   selectedHorizon:24,
-  mapVisible:true,
+  mapVisible:localStorage.getItem("dhundh-map-visible")!=="false",
   layers:{fog:true,weather:true,radar:false},
   map:null,
   markerLayer:null,
@@ -188,6 +188,7 @@ function renderMapVisibility(){
 }
 function toggleMapVisibility(){
   state.mapVisible=!state.mapVisible;
+  localStorage.setItem("dhundh-map-visible",String(state.mapVisible));
   renderMapVisibility();
 }
 function renderSelectedLocation(){
