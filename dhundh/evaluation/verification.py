@@ -74,9 +74,9 @@ def verify_predictions(predictions, observations):
             if base== 1 and actual_fog== 1:
                 baseline_tp+= 1
             elif base== 1 and actual_fog== 0:
-                baseline_fn+= 1
-            elif base== 0 and actual_fog== 1:
                 baseline_fp+= 1
+            elif base== 0 and actual_fog== 1:
+                baseline_fn+= 1
             else:
                 baseline_tn+= 1
     pred_events= build_events(pred_times)

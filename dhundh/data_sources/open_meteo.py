@@ -1,10 +1,19 @@
 import json
+import math
 import time
 
 import requests
 
 BASE_URL= "https://api.open-meteo.com/v1/forecast"
 _last_request= time.time()
+FEATURE_VARIABLES= {
+    "temperature_2m": "t2m",
+    "dew_point_2m": "d2m",
+    "boundary_layer_height": "blh",
+    "cloud_cover_low": "lcc",
+    "temperature_925hPa": "t925",
+    "temperature_850hPa": "t850",
+}
 
 
 def throttle():
@@ -16,7 +25,7 @@ def throttle():
 
 
 def build_query(lat, lon, start, end, vars):
-    params= [f"latitude={lat}", f"longitude={lon}", f"hourly={','.join(vars)}", f"start_date={start}", f"end_date={end}"]
+    params= [f"latitude={lat}", f"longitude={lon}", f"hourly={','.join(vars)}", f"start_date={str(start)[:10]}", f"end_date={str(end)[:10]}", "wind_speed_unit=ms"]
     return BASE_URL + "?" + "&".join(params)
 
 
@@ -45,6 +54,22 @@ def to_float(value):
         return None
 
 
+def wind_components(speed, direction):
+    if speed is None or direction is None:
+        return None, None
+    angle= math.radians(direction)
+    return -speed*math.sin(angle), -speed*math.cos(angle)
+
+
+def series_value(series,var,index,key):
+    values= series.get(var, [])
+    if isinstance(values,list):
+        return values[index] if index<len(values) else None
+    if isinstance(values,dict):
+        return values.get(key)
+    return None
+
+
 def parse_time(text):
     import re
     match= re.match(r"^(\d{4}-\d{2}-\d{2})[ T](\d{2}):", str(text))
@@ -62,12 +87,17 @@ def fetch_hourly(lat=None, lon=None, start=None, end=None, vars=None, cache_dir=
     rows= []
     times= payload.get("hourly", {}).get("time", [])
     series= payload.get("hourly", {})
-    for key in times:
+    for index,key in enumerate(times):
         moment= parse_time(key)
         if not moment:
             continue
         row= {"time": moment}
         for var in vars:
-            row[var]= to_float(series.get(var, {}).get(key))
+            if var in ("wind_speed_10m", "wind_direction_10m"):
+                continue
+            row[FEATURE_VARIABLES.get(var,var)]= to_float(series_value(series,var,index,key))
+        speed= to_float(series_value(series,"wind_speed_10m",index,key))
+        direction= to_float(series_value(series,"wind_direction_10m",index,key))
+        row["u"], row["v"]= wind_components(speed,direction)
         rows.append(row)
     return rows

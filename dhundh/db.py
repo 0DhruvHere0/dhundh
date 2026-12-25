@@ -15,6 +15,7 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.orm import declarative_base
+from sqlalchemy.exc import IntegrityError
 
 Base= declarative_base()
 
@@ -97,6 +98,7 @@ class VerificationResult(Base):
     missed= Column(Integer)
     false_alarm= Column(Integer)
     correct_negative= Column(Integer)
+    __table_args__= (UniqueConstraint("prediction_id", "observed_at"),)
 
 
 def add_station(name, latitude=None, longitude=None):
@@ -120,11 +122,14 @@ def add_forecast_input(station, issue_time, t2m=None, d2m=None, u=None, v=None, 
 
 def add_prediction(station, issue_time, target_time, horizon, probability, threshold, model_version):
     engine= get_engine()
-    with engine.begin() as connection:
-        existing= connection.execute(select(Prediction).where(Prediction.station_id == station.id, Prediction.issue_time == issue_time, Prediction.horizon == horizon)).first()
-        if existing is not None:
-            return existing
-        connection.execute(insert(Prediction).values(station_id= station.id, issue_time= issue_time, target_time= target_time, horizon= horizon, probability= probability, threshold= threshold, model_version= model_version))
+    try:
+        with engine.begin() as connection:
+            existing= connection.execute(select(Prediction).where(Prediction.station_id == station.id, Prediction.issue_time == issue_time, Prediction.horizon == horizon)).first()
+            if existing is not None:
+                return existing
+            connection.execute(insert(Prediction).values(station_id= station.id, issue_time= issue_time, target_time= target_time, horizon= horizon, probability= probability, threshold= threshold, model_version= model_version))
+    except IntegrityError:
+        pass
     query= select(Prediction).where(Prediction.station_id == station.id, Prediction.issue_time == issue_time, Prediction.horizon == horizon)
     with engine.connect() as connection:
         return connection.execute(query).first()
@@ -133,4 +138,9 @@ def add_prediction(station, issue_time, target_time, horizon, probability, thres
 def add_verification(prediction_id, observed_at, hit= 0, missed= 0, false_alarm= 0, correct_negative= 0):
     engine= get_engine()
     with engine.begin() as connection:
+        existing= connection.execute(select(VerificationResult).where(VerificationResult.prediction_id == prediction_id, VerificationResult.observed_at == observed_at)).first()
+        if existing is not None:
+            return existing
         connection.execute(insert(VerificationResult).values(prediction_id= prediction_id, observed_at= observed_at, hit= hit, missed= missed, false_alarm= false_alarm, correct_negative= correct_negative))
+    with engine.connect() as connection:
+        return connection.execute(select(VerificationResult).where(VerificationResult.prediction_id == prediction_id, VerificationResult.observed_at == observed_at)).first()

@@ -58,10 +58,10 @@ def build_snapshot():
         }
         seasons= reports
         if seasons:
-            entry["historical"]= aggregate_historical(seasons)
+            historical= aggregate_historical(seasons)
+            entry["historical"]= historical
             total_fog= sum(r.get("fog_hours", 0) for r in seasons)
-            total_cov= sum(r.get("coverage_pct", 0) for r in seasons)
-            entry["alerts"].append({"season": "2010-2023", "fog_hours": total_fog, "coverage_pct": round(total_cov/len(seasons), 1)})
+            entry["alerts"].append({"season": "2010-2023", "fog_hours": total_fog, "coverage_pct": historical["coverage_pct"]})
         locations.append(entry)
     return {
         "locations": locations,

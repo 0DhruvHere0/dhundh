@@ -34,9 +34,22 @@ def test_baseline_uses_previous_hour():
     ]
     report= verification.verify_predictions(predictions, observations)
     assert report["baseline"]["tp"]== 0
+    assert report["baseline"]["fn"]== 0
+    assert report["baseline"]["fp"]== 1
+    assert report["baseline"]["tn"]== 0
+
+
+def test_baseline_false_positive_and_false_negative_are_not_swapped():
+    observations={
+        "2024-01-01T00:00:00Z":"clear",
+        "2024-01-01T01:00:00Z":"fog",
+    }
+    predictions=[
+        {"target_time":"2024-01-01T01:00:00Z","probability":0.2,"threshold":0.5},
+    ]
+    report= verification.verify_predictions(predictions,observations)
     assert report["baseline"]["fn"]== 1
     assert report["baseline"]["fp"]== 0
-    assert report["baseline"]["tn"]== 0
 
 
 def test_load_fog_observations_missing_is_unknown():

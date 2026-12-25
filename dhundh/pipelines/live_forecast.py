@@ -82,7 +82,11 @@ def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "mode
         for issue in times:
             upto= frame_from_rows(rows, upto= issue)
             feature_rows= features.build_feature_frame(upto)
-            row= feature_rows[-1] if feature_rows else None
+            row= next((item for item in feature_rows if item["time"]== issue),None)
+            data_available= bool(
+                row is not None
+                and any(row.get(var) is not None for var in features.VARIABLES)
+            )
             for horizon in horizons:
                 target= features.shift_hour_key(issue, horizon)
                 if target is None:
@@ -99,9 +103,9 @@ def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "mode
                     "model_version": None,
                     "probability": None,
                     "model_available": False,
-                    "data_available": True,
+                    "data_available": data_available,
                 }
-                if row is not None:
+                if row is not None and data_available:
                     loader= model_loader or (lambda name, horizon, models_dir: load_model_for(Path(models_dir), horizon))
                     booster, version= loader(name, horizon, models_dir)
                     if booster is not None:

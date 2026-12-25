@@ -1,0 +1,47 @@
+from dhundh.data_sources import open_meteo
+
+
+def test_build_query_uses_provider_variables_and_dates():
+    url=open_meteo.build_query(
+        28.56667,
+        77.11667,
+        "2026-12-19T18:00:00Z",
+        "2026-12-20T23:00:00Z",
+        ["temperature_2m"]
+    )
+    assert "start_date=2026-12-19" in url
+    assert "end_date=2026-12-20" in url
+    assert "wind_speed_unit=ms" in url
+
+
+def test_fetch_hourly_parses_array_series_and_maps_features(monkeypatch):
+    payload={
+        "hourly": {
+            "time":["2026-12-19T18:00"],
+            "temperature_2m":[12.5],
+            "dew_point_2m":[8.0],
+            "wind_speed_10m":[3.0],
+            "wind_direction_10m":[180.0],
+            "boundary_layer_height":[400.0],
+            "cloud_cover_low":[20.0],
+            "temperature_925hPa":[8.5],
+            "temperature_850hPa":[5.0],
+        }
+    }
+    monkeypatch.setattr(open_meteo,"fetch_json",lambda url: payload)
+    rows=open_meteo.fetch_hourly(
+        lat=28.56667,
+        lon=77.11667,
+        start="2026-12-19T18:00:00Z",
+        end="2026-12-19T18:00:00Z",
+        vars=list(payload["hourly"])[1:]
+    )
+    assert rows[0]["time"]== "2026-12-19T18:00:00Z"
+    assert rows[0]["t2m"]== 12.5
+    assert rows[0]["d2m"]== 8.0
+    assert rows[0]["blh"]== 400.0
+    assert rows[0]["lcc"]== 20.0
+    assert rows[0]["t925"]== 8.5
+    assert rows[0]["t850"]== 5.0
+    assert abs(rows[0]["u"])<1e-9
+    assert rows[0]["v"]== 3.0
