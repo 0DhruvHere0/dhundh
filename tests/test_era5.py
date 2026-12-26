@@ -30,13 +30,23 @@ def test_download_request_is_resumable(tmp_path, monkeypatch):
     class Client:
         def retrieve(self, dataset, request, target):
             calls.append((dataset, request))
-            tmp_path.joinpath(target).write_bytes(b"netcdf")
+            xr.Dataset({"t2m": (("time",), [10.0])}, coords= {"time": pd.date_range("2020-01-01", periods= 1)}).to_netcdf(target)
     monkeypatch.setattr(source, "throttle", lambda: None)
     target= tmp_path/"file.nc"
     source.download_request("dataset", {"x": 1}, target, client_factory= lambda: Client())
     source.download_request("dataset", {"x": 1}, target, client_factory= lambda: Client())
     assert len(calls)== 1
-    assert target.read_bytes()== b"netcdf"
+    assert source.validate_netcdf(target) is True
+
+def test_validate_netcdf_rejects_invalid_and_accepts_required_variables(tmp_path):
+    invalid= tmp_path/"invalid.nc"
+    invalid.write_bytes(b"not netcdf")
+    assert source.validate_netcdf(invalid, ["t2m"]) is False
+    valid= xr.Dataset({"t2m": (("time", "latitude", "longitude"), np.array([[[10.0]]]))}, coords= {"time": pd.date_range("2020-01-01", periods= 1), "latitude": [28.5], "longitude": [77.0]})
+    valid_path= tmp_path/"valid.nc"
+    valid.to_netcdf(valid_path)
+    assert source.validate_netcdf(valid_path, ["t2m"]) is True
+    assert source.validate_netcdf(valid_path, ["d2m"]) is False
 
 def test_netcdf_rows_selects_nearest_point_and_pressure_levels(tmp_path):
     times= pd.date_range("2020-01-01", periods= 2, freq= "h")

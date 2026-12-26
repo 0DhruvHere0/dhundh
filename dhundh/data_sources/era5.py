@@ -71,10 +71,24 @@ def _client():
         raise RuntimeError("CDS credentials are missing; configure ~/.cdsapirc with the CDS API URL and personal access token")
     return cdsapi.Client()
 
-def download_request(dataset, request, target, attempts= 3, client_factory= None):
+def validate_netcdf(path, required_variables= ()):
+    path= Path(path)
+    if not path.exists() or path.stat().st_size== 0:
+        return False
+    try:
+        with xr.open_dataset(path) as dataset:
+            if "time" not in dataset.coords or not dataset.sizes.get("time"):
+                return False
+            return set(required_variables).issubset(dataset.data_vars)
+    except Exception:
+        return False
+
+def download_request(dataset, request, target, attempts= 3, client_factory= None, required_variables= ()):
     target= Path(target)
-    if target.exists() and target.stat().st_size> 0:
+    if validate_netcdf(target, required_variables):
         return target
+    if target.exists():
+        target.unlink()
     target.parent.mkdir(parents= True, exist_ok= True)
     client= client_factory() if client_factory else _client()
     last= None
@@ -82,8 +96,8 @@ def download_request(dataset, request, target, attempts= 3, client_factory= None
         try:
             throttle()
             client.retrieve(dataset, request, str(target))
-            if not target.exists() or target.stat().st_size== 0:
-                raise RuntimeError(f"CDS returned an empty file for {dataset}")
+            if not validate_netcdf(target, required_variables):
+                raise RuntimeError(f"CDS returned an invalid NetCDF file for {dataset}")
             return target
         except Exception as error:
             last= error
@@ -138,8 +152,8 @@ def fetch_hourly(lat= None, lon= None, start= None, end= None, vars= None, cache
         pressure_path= cache_path_for(lat, lon, chunk_start.strftime("%Y-%m"), chunk_end.strftime("%Y-%m"), ["t925", "t850"], cache_dir, "pressure")
         single_request= build_request(lat, lon, chunk_start_text, chunk_end_text, [SINGLE_VARS[name] for name in single_names])
         pressure_request= build_request(lat, lon, chunk_start_text, chunk_end_text, ["temperature"], [925, 850])
-        download_request(SINGLE_DATASET, single_request, single_path, client_factory= client_factory)
-        download_request(PRESSURE_DATASET, pressure_request, pressure_path, client_factory= client_factory)
+        download_request(SINGLE_DATASET, single_request, single_path, client_factory= client_factory, required_variables= ["u10" if name=="u" else "v10" if name=="v" else name for name in single_names])
+        download_request(PRESSURE_DATASET, pressure_request, pressure_path, client_factory= client_factory, required_variables= ["t"])
         all_rows.extend(_netcdf_rows(single_path, pressure_path, lat, lon, chunk_start_text, chunk_end_text))
     by_time= {row["time"]: row for row in all_rows}
     return [by_time[key] for key in sorted(by_time)]
