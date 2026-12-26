@@ -1,4 +1,8 @@
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from dhundh.data_processing import features
 from dhundh.models import lgbm
 from dhundh.models import registry
@@ -43,6 +47,8 @@ def run_training(frame, vis, horizons= (12, 24, 36), output_dir= "models"):
 
 def train_dataset(path= "data/processed/training_dataset.parquet", output_dir= "models", horizons= (12, 24, 36)):
     import pandas as pd
+    if not Path(path).exists():
+        raise FileNotFoundError(f"training dataset not found: {path}; run scripts/build_training_dataset.py first")
     frame= pd.read_parquet(path)
     metadata= {}
     for horizon in horizons:

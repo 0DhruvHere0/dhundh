@@ -46,6 +46,14 @@ After the dataset exists:
 
 The experiment path uses winter-based splits: winters through 2021 for training, winter 2022 for validation, and winter 2023 for the held-out test. Calibration and the F1 threshold are learned from validation data only, and calibration is skipped when validation data has fewer than 20 rows or lacks both classes. Model text files and JSON metadata are written to `models/`, which is excluded from Git.
 
+Evaluate saved artifacts only after training:
+
+```bash
+.venv/bin/python scripts/evaluate_models.py
+```
+
+This writes `docs/evaluation-report.json` and evaluates the untouched 2023 winter test split against persistence, humidity-wind and climatology baselines. The report includes day-bootstrap PR-AUC intervals and event-level scores.
+
 ## M5 evaluation
 
 The evaluation utilities provide PR-AUC, precision, recall, false-alarm rate, Brier score, confusion matrices, reliability bins, fog-event grouping and day-level bootstrap support. A held-out metric must only be calculated after feature, model, calibration and threshold decisions are frozen. Until ERA5 is downloaded and the real dataset is built, there are no valid model metrics to report.

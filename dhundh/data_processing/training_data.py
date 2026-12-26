@@ -49,6 +49,7 @@ def build_training_frame(era5, visibility, horizons= HORIZONS, issue_hours= ISSU
         if hour not in issue_hours:
             continue
         record= dict(row)
+        record["visibility_m"]= vis.get(timestamp)
         for horizon in horizons:
             target= features.shift_hour_key(timestamp, horizon)
             record[f"target_{horizon}h"]= vis.get(target)
