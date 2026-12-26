@@ -80,3 +80,11 @@ def reliability(y_true, y_proba):
         mean_p= sum(pairs[k][0] for k in idxs)/ len(idxs)
         out.append({"interval": [lo, hi], "observed_rate": observed, "mean_probability": mean_p})
     return out
+
+def confusion_matrix(y_true, y_pred):
+    pairs= _pairs(y_true, y_pred)
+    return {"true_positive": sum(1 for a, b in pairs if a== 1 and b== 1), "false_positive": sum(1 for a, b in pairs if a== 0 and b== 1), "false_negative": sum(1 for a, b in pairs if a== 1 and b== 0), "true_negative": sum(1 for a, b in pairs if a== 0 and b== 0)}
+
+def evaluate(y_true, y_proba, threshold= 0.5):
+    y_pred= [1 if probability>= threshold else 0 for probability in y_proba]
+    return {"n": len(y_true), "positive": sum(1 for value in y_true if value), "pr_auc": pr_auc(y_true, y_proba), "precision": precision(y_true, y_pred), "recall": recall(y_true, y_pred), "false_alarm_rate": false_alarm_rate(y_true, y_pred), "brier_score": brier_score(y_true, y_proba), "confusion_matrix": confusion_matrix(y_true, y_pred), "reliability": reliability(y_true, y_proba)}

@@ -5,6 +5,7 @@ from dhundh.models import registry
 from dhundh.models.calibration import fit_isotonic
 from dhundh.models.calibration import isotonic_calibration
 from dhundh.models.calibration import select_threshold
+from dhundh.models.experiment import train_horizon
 
 
 def run_training(frame, vis, horizons= (12, 24, 36), output_dir= "models"):
@@ -39,3 +40,18 @@ def run_training(frame, vis, horizons= (12, 24, 36), output_dir= "models"):
     if models:
         registry.save_metadata(models, Path(output_dir)/"metadata.json")
     return models
+
+def train_dataset(path= "data/processed/training_dataset.parquet", output_dir= "models", horizons= (12, 24, 36)):
+    import pandas as pd
+    frame= pd.read_parquet(path)
+    metadata= {}
+    for horizon in horizons:
+        target= f"target_{horizon}h"
+        subset= frame[frame[target].notna()].copy()
+        subset["label"]= (subset[target]< 1000.0).astype("int64")
+        metadata[str(horizon)]= train_horizon(subset, horizon, output_dir, {"dataset": path})
+    registry.save_metadata(metadata, Path(output_dir)/ "metadata.json")
+    return metadata
+
+if __name__== "__main__":
+    train_dataset()

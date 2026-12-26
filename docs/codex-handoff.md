@@ -8,7 +8,7 @@ Modular layout (Python package `dhundh`):
 
 - `dhundh/config.py` — all configuration (station, windows, ERA5/Open-Meteo settings, live horizons).
 - `dhundh/data_sources/iem_asos.py` — IEM ASOS fetch (CSV cache, retry on network errors).
-- `dhundh/data_sources/era5.py` — Copernicus ERA5 CDS query builder, fetch with retries, cache path helper.
+- `dhundh/data_sources/era5.py` — official `cdsapi` ERA5 single-level and pressure-level requests, monthly NetCDF caching, retries and nearest-grid extraction.
 - `dhundh/data_sources/open_meteo.py` — Open-Meteo GFS forecast query builder, JSON fetch with retries, hourly row parsing.
 - `dhundh/data_processing/metar.py` — METAR parsing, visibility rules (missing/invalid → None; fog if vis < 1000 m; zero-visibility sentinel `"0.00"`).
 - `dhundh/data_processing/observations.py` — observation row/hourly loading and zero-visibility counting.
@@ -37,7 +37,7 @@ Modular layout (Python package `dhundh`):
 
 ## Environment variables
 
-- `CDS_API_TOKEN` — Copernicus ERA5 (required for real ERA5 ingestion; unverified).
+- `CDS_API_TOKEN` or `~/.cdsapirc` — Copernicus ERA5 (required for real ERA5 ingestion; no credential is available here).
 - `DATABASE_URL` or `NEON_DATABASE_URL` — Neon PostgreSQL for the SQLAlchemy layer (unverified; tests use SQLite).
 
 ## Database schema overview (`dhundh/db.py`)
@@ -54,15 +54,15 @@ See `docs/frontend-integration-contract.md`. The snapshot is `frontend/snapshot.
 
 ## Real integrations verified
 
-- None fully: no CDS token, no Neon database, no live Open-Meteo run, no LightGBM native runtime on this machine.
+- None fully: no CDS token, no Neon database, no live Open-Meteo model run and no project model artifacts.
 
 ## Mock-only integrations
 
-- ERA5 ingestion (mocked HTTP tests), LightGBM training/prediction (mocked tests), Neon DB (SQLite), live forecast (mocked fetch/model loader).
+- ERA5 ingestion (synthetic NetCDF tests), LightGBM native train/save/load smoke test, Neon DB (SQLite), live forecast (mocked fetch/model loader).
 
 ## Known limitations
 
-- LightGBM imports degrade to "unavailable" in this environment.
+- Real LightGBM requires the native OpenMP runtime; this macOS environment now has Homebrew `libomp` installed and the native cycle was verified.
 - ERA5/GFS pressure-level variables (t925, t850) are not available from Open-Meteo; ERA5 path is unverified without credentials.
 - The dashboard snapshot currently has no current weather or model probabilities (data unavailable); the contract supports them via `null`/`available: false`.
 

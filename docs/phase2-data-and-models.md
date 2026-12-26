@@ -1,0 +1,57 @@
+# Phase 2: ERA5, features, models and evaluation
+
+## Current status
+
+The code for M2-M5 is implemented and covered by unit tests. No ERA5 values, model artifacts or performance metrics are claimed by this document: the CDS credential is not available in this environment.
+
+The measured METAR audit remains the source of label counts. See [`data-audit.md`](data-audit.md).
+
+## ERA5 ingestion
+
+The ingestion uses the official `cdsapi` client and the current CDS dataset names:
+
+- `reanalysis-era5-single-levels` for 2 m temperature/dew point, 10 m wind, boundary-layer height and low cloud cover.
+- `reanalysis-era5-pressure-levels` for temperature at 925 and 850 hPa.
+
+Requests are split by calendar month, cached as NetCDF under `data/raw`, retried, and filtered to the requested VIDP point using the nearest ERA5 grid cell. The processed row representation uses UTC timestamps and the stable project names `t2m`, `d2m`, `u`, `v`, `blh`, `lcc`, `t925`, and `t850`.
+
+Set up access once by accepting the terms on the two CDS dataset pages and configuring either:
+
+```text
+~/.cdsapirc
+url: https://cds.climate.copernicus.eu/api
+key: <PERSONAL-ACCESS-TOKEN>
+```
+
+or the environment variables `CDS_API_TOKEN` and optionally `CDS_API_URL`. Then run:
+
+```bash
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python scripts/build_training_dataset.py --start 2010-11-01T00:00:00Z --end 2024-03-01T00:00:00Z
+```
+
+The command downloads only missing monthly files and writes `data/processed/training_dataset.parquet` outside Git.
+
+## M3 dataset rules
+
+Rows are limited to 00, 06, 12 and 18 UTC issue times. Features use issue-time weather and backward-looking 3-hour and 6-hour tendencies. Targets are the visibility-derived METAR labels at issue time plus 12, 24 or 36 hours. Unknown target labels are dropped for that horizon; missing weather inputs remain missing and are never converted into clear labels.
+
+## M4 training
+
+After the dataset exists:
+
+```bash
+.venv/bin/python scripts/train_models.py
+```
+
+The experiment path uses winter-based splits: winters through 2021 for training, winter 2022 for validation, and winter 2023 for the held-out test. Calibration and the F1 threshold are learned from validation data only, and calibration is skipped when validation data has fewer than 20 rows or lacks both classes. Model text files and JSON metadata are written to `models/`, which is excluded from Git.
+
+## M5 evaluation
+
+The evaluation utilities provide PR-AUC, precision, recall, false-alarm rate, Brier score, confusion matrices, reliability bins, fog-event grouping and day-level bootstrap support. A held-out metric must only be calculated after feature, model, calibration and threshold decisions are frozen. Until ERA5 is downloaded and the real dataset is built, there are no valid model metrics to report.
+
+## Verified locally
+
+- `cdsapi` 0.7.7 imports in the project virtual environment.
+- LightGBM 4.7.0 can train, save, reload and predict after installing Homebrew `libomp`.
+- The full test suite passes with synthetic fixtures only; synthetic fixtures are not production data.

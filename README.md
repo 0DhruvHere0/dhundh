@@ -6,7 +6,7 @@ Historical and live fog forecasting for the VIDP station (India).
 
 - Python 3.11+ with the project virtual environment: `.venv`
 - Install dependencies: `pip install -r requirements.txt` (currently: requests, numpy, pandas, pyarrow, pytest, xarray, lightgbm, sqlalchemy)
-- Note: the LightGBM macOS wheel installed here currently fails to load its native library (missing `libomp`). LightGBM imports degrade to "unavailable" and model training/loading is skipped; tests use mocks. On Linux this is generally not an issue.
+- Note: LightGBM training/loading is verified locally after installing Homebrew `libomp`; no project model is claimed until the real ERA5 feature dataset is available.
 
 ## Usage
 
@@ -59,7 +59,7 @@ cd frontend && python -m http.server 8000
 
 ## Environment variables
 
-- `CDS_API_TOKEN`: required for Copernicus ERA5 CDS ingestion (unverified here).
+- `CDS_API_TOKEN`: optional alternative to `~/.cdsapirc` for Copernicus ERA5 CDS ingestion. A personal CDS API token and accepted dataset terms are required for real downloads. `CDS_API_URL` is optional.
 - `DATABASE_URL` or `NEON_DATABASE_URL`: required for the SQLAlchemy database layer (Neon PostgreSQL in production; unverified here).
 - No other credentials are required.
 
@@ -80,7 +80,7 @@ cd frontend && python -m http.server 8000
 ## Unverified integrations
 
 - ERA5 CDS ingestion: requires a CDS API token; no credentials were available, so ingestion is implemented but not exercised.
-- LightGBM training/loading: the installed binary could not load on this machine; training is mocked in tests and real training is unverified.
+- LightGBM training/loading: verified locally with Homebrew `libomp`; no project model has been trained because the real ERA5 dataset is not present.
 - Neon PostgreSQL: database layer implemented with env-var configuration; integration tests use SQLite.
 - Open-Meteo live forecast: the VIDP request shape, variables and units were verified against the provider; live model inference remains unavailable without trained artifacts.
 

@@ -1,67 +1,145 @@
-import csv
+import calendar
 import os
 import time
 from pathlib import Path
-import requests
+
+import pandas as pd
+import xarray as xr
+
 from dhundh import config
 
-BASE_URL= "https://cds.climate.copernicus.eu/api/v2/data"
-_last_request= time.time()
-def throttle():
+try:
+    import cdsapi
+except ImportError:
+    cdsapi= None
+
+SINGLE_DATASET= "reanalysis-era5-single-levels"
+PRESSURE_DATASET= "reanalysis-era5-pressure-levels"
+SINGLE_VARS= {"t2m": "2m_temperature", "d2m": "2m_dewpoint_temperature", "u": "10m_u_component_of_wind", "v": "10m_v_component_of_wind", "blh": "boundary_layer_height", "lcc": "low_cloud_cover"}
+_last_request= 0.0
+
+def throttle(seconds= 1.1):
     global _last_request
-    wait= 1.1 - (time.time() - _last_request)
+    wait= seconds- (time.time()- _last_request)
     if wait> 0:
         time.sleep(wait)
     _last_request= time.time()
-def build_query(lat, lon, start, end, vars):
-    params= [f"lat={lat}", f"lon={lon}", f"start={start}", f"end={end}", f"var={','.join(vars)}"]
-    return BASE_URL + "?" + "&".join(params)
-def cache_path_for(lat, lon, start, end, vars, cache_dir= "data/raw"):
-    name= f"era5_{lat}_{lon}_{start}_{end}_{','.join(vars).replace(',', '_')}"
-    return Path(cache_dir) / f"{name}.csv"
-def fetch_csv(url, cache_path, attempts= 3):
-    if cache_path.exists():
-        return cache_path.read_text()
-    throttle()
-    last= None
-    headers= None
+
+def parse_datetime(value):
+    timestamp= pd.Timestamp(value)
+    if timestamp.tzinfo is None:
+        timestamp= timestamp.tz_localize("UTC")
+    return timestamp.tz_convert("UTC").to_pydatetime().replace(tzinfo= None)
+
+def month_chunks(start, end):
+    first= parse_datetime(start).replace(day= 1, hour= 0, minute= 0, second= 0, microsecond= 0)
+    last= parse_datetime(end)
+    current= first
+    while current<= last:
+        month_end= current.replace(day= calendar.monthrange(current.year, current.month)[1], hour= 23)
+        yield max(current, parse_datetime(start)), min(month_end, last)
+        if current.month== 12:
+            current= current.replace(year= current.year+ 1, month= 1)
+        else:
+            current= current.replace(month= current.month+ 1)
+
+def request_dates(start, end):
+    dates= pd.date_range(parse_datetime(start).date(), parse_datetime(end).date(), freq= "D")
+    return sorted({date.strftime("%Y") for date in dates}), sorted({date.strftime("%m") for date in dates}), sorted({date.strftime("%d") for date in dates}), [f"{hour:02d}:00" for hour in range(24)]
+
+def area_for(lat, lon, padding= 0.25):
+    return [round(lat+ padding, 5), round(lon- padding, 5), round(lat- padding, 5), round(lon+ padding, 5)]
+
+def build_request(lat, lon, start, end, variables, pressure_levels= None):
+    years, months, days, times= request_dates(start, end)
+    request= {"product_type": ["reanalysis"], "variable": list(variables), "year": years, "month": months, "day": days, "time": times, "area": area_for(lat, lon), "data_format": "netcdf"}
+    if pressure_levels is not None:
+        request["pressure_level"]= [str(level) for level in pressure_levels]
+    return request
+
+def cache_path_for(lat, lon, start, end, vars, cache_dir= "data/raw", kind= "single"):
+    name= f"era5_{kind}_{lat}_{lon}_{start}_{end}_{','.join(vars).replace(',', '_')}"
+    return Path(cache_dir)/ f"{name}.nc"
+
+def _client():
+    if cdsapi is None:
+        raise RuntimeError("cdsapi is not installed; install cdsapi>=0.7.7 and configure ~/.cdsapirc")
     token= os.environ.get("CDS_API_TOKEN")
     if token:
-        headers= {"Authorization": f"Bearer {token}"}
-    for _ in range(attempts):
+        return cdsapi.Client(url= os.environ.get("CDS_API_URL", "https://cds.climate.copernicus.eu/api"), key= token)
+    if not Path.home().joinpath(".cdsapirc").exists():
+        raise RuntimeError("CDS credentials are missing; configure ~/.cdsapirc with the CDS API URL and personal access token")
+    return cdsapi.Client()
+
+def download_request(dataset, request, target, attempts= 3, client_factory= None):
+    target= Path(target)
+    if target.exists() and target.stat().st_size> 0:
+        return target
+    target.parent.mkdir(parents= True, exist_ok= True)
+    client= client_factory() if client_factory else _client()
+    last= None
+    for attempt in range(attempts):
         try:
-            response= requests.get(url, timeout=30, headers= headers)
-            if response.status_code!= 200:
-                raise RuntimeError(f"HTTP {response.status_code} for {url}")
-            text= response.text
-            cache_path.parent.mkdir(parents=True, exist_ok=True)
-            cache_path.write_text(text)
-            return text
-        except RuntimeError:
-            raise
-        except requests.RequestException as e:
-            last= e
-    raise RuntimeError(f"Failed to fetch {url}: {last}")
-def parse_rows(text):
-    return list(csv.DictReader(text.splitlines()))
-def fetch_hourly(lat=None, lon=None, start=None, end=None, vars=None, cache_dir= None):
-    if lat is None:
-        lat= config.ERA5_LAT
-    if lon is None:
-        lon= config.ERA5_LON
-    if start is None:
-        start= config.ERA5_START
-    if end is None:
-        end= config.ERA5_END
-    if vars is None:
-        vars= config.ERA5_VARS
-    if cache_dir is None:
-        cache_dir= config.RAW_DIR
-    url= build_query(lat, lon, start, end, vars)
-    cache_path= cache_path_for(lat, lon, start, end, vars, cache_dir)
-    text= fetch_csv(url, cache_path)
-    rows= parse_rows(text)
-    for row in rows:
-        row["latitude"]= lat
-        row["longitude"]= lon
+            throttle()
+            client.retrieve(dataset, request, str(target))
+            if not target.exists() or target.stat().st_size== 0:
+                raise RuntimeError(f"CDS returned an empty file for {dataset}")
+            return target
+        except Exception as error:
+            last= error
+            if target.exists():
+                target.unlink()
+            if attempt+ 1< attempts:
+                time.sleep(2** attempt)
+    raise RuntimeError(f"CDS download failed for {dataset}: {last}")
+
+def _select_coordinate(dataset, lat, lon):
+    latitude= "latitude" if "latitude" in dataset.coords else "lat"
+    longitude= "longitude" if "longitude" in dataset.coords else "lon"
+    return dataset.sel({latitude: lat, longitude: lon}, method= "nearest")
+
+def _netcdf_rows(single_path, pressure_path, lat, lon, start, end):
+    with xr.open_dataset(single_path) as single_file:
+        single= _select_coordinate(single_file, lat, lon).load()
+    with xr.open_dataset(pressure_path) as pressure_file:
+        pressure= _select_coordinate(pressure_file, lat, lon).load()
+    level_name= "level" if "level" in pressure.coords else "pressure_level"
+    pressure= pressure.sel({level_name: [925, 850]})
+    frame= single.to_dataframe().reset_index()
+    pressure_frame= pressure.to_dataframe().reset_index().pivot(index= "time", columns= level_name, values= "t")
+    pressure_frame= pressure_frame.rename(columns= {925: "t925", 850: "t850"}).reset_index()
+    frame= frame.merge(pressure_frame, on= "time", how= "left")
+    frame["time"]= pd.to_datetime(frame["time"], utc= True)
+    frame= frame[(frame["time"]>= pd.Timestamp(start))& (frame["time"]<= pd.Timestamp(end))]
+    names= {"t2m": "t2m", "d2m": "d2m", "u10": "u", "v10": "v", "blh": "blh", "lcc": "lcc"}
+    rows= []
+    for _, item in frame.iterrows():
+        row= {"time": item["time"].strftime("%Y-%m-%dT%H:%M:%SZ"), "latitude": lat, "longitude": lon}
+        for source_name, target_name in names.items():
+            row[target_name]= None if pd.isna(item.get(source_name)) else float(item[source_name])
+        for name in ("t925", "t850"):
+            row[name]= None if pd.isna(item.get(name)) else float(item[name])
+        rows.append(row)
     return rows
+
+def fetch_hourly(lat= None, lon= None, start= None, end= None, vars= None, cache_dir= None, client_factory= None):
+    lat= config.ERA5_LAT if lat is None else lat
+    lon= config.ERA5_LON if lon is None else lon
+    start= config.ERA5_START if start is None else start
+    end= config.ERA5_END if end is None else end
+    vars= config.ERA5_VARS if vars is None else vars
+    cache_dir= config.RAW_DIR if cache_dir is None else cache_dir
+    all_rows= []
+    for chunk_start, chunk_end in month_chunks(start, end):
+        chunk_start_text= chunk_start.strftime("%Y-%m-%dT%H:%M:%SZ")
+        chunk_end_text= chunk_end.strftime("%Y-%m-%dT%H:%M:%SZ")
+        single_names= [name for name in vars if name in SINGLE_VARS]
+        single_path= cache_path_for(lat, lon, chunk_start.strftime("%Y-%m"), chunk_end.strftime("%Y-%m"), single_names, cache_dir, "single")
+        pressure_path= cache_path_for(lat, lon, chunk_start.strftime("%Y-%m"), chunk_end.strftime("%Y-%m"), ["t925", "t850"], cache_dir, "pressure")
+        single_request= build_request(lat, lon, chunk_start_text, chunk_end_text, [SINGLE_VARS[name] for name in single_names])
+        pressure_request= build_request(lat, lon, chunk_start_text, chunk_end_text, ["temperature"], [925, 850])
+        download_request(SINGLE_DATASET, single_request, single_path, client_factory= client_factory)
+        download_request(PRESSURE_DATASET, pressure_request, pressure_path, client_factory= client_factory)
+        all_rows.extend(_netcdf_rows(single_path, pressure_path, lat, lon, chunk_start_text, chunk_end_text))
+    by_time= {row["time"]: row for row in all_rows}
+    return [by_time[key] for key in sorted(by_time)]
