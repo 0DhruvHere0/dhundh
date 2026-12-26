@@ -20,3 +20,14 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DHUNDH_MODELS_DIR: models
         run: python scripts/run_live_forecast.py
+      - name: Build and validate dashboard snapshot
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          python scripts/build_dashboard_snapshot.py
+          python scripts/validate_dashboard_snapshot.py
+      - name: Upload dashboard output
+        uses: actions/upload-artifact@v4
+        with:
+          name: dhundh-dashboard
+          path: frontend/

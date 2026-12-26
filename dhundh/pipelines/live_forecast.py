@@ -53,7 +53,8 @@ def load_model_for(models_dir, horizon):
         booster= registry.load_model(path)
     except Exception:
         return None, None
-    return booster, "lightgbm"
+    metadata= registry.load_metadata(models_dir/ "metadata.json")
+    return booster, metadata.get("version", "lightgbm")
 
 
 def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "models", fetcher=None, model_loader=None):
@@ -69,6 +70,7 @@ def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "mode
     max_time= times[-1]
     records= []
     seen= set()
+    metadata= registry.load_metadata(Path(models_dir)/"metadata.json")
     for location in locations:
         name, lat, lon= location[0], location[1], location[2]
         end_time= f"{max_time[:10]}T23:00:00Z"
@@ -84,10 +86,7 @@ def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "mode
             upto= frame_from_rows(rows, upto= issue)
             feature_rows= features.build_feature_frame(upto)
             row= next((item for item in feature_rows if item["time"]== issue),None)
-            data_available= bool(
-                row is not None
-                and any(row.get(var) is not None for var in features.VARIABLES)
-            )
+            data_available= bool(row is not None and all(row.get(var) is not None for var in features.VARIABLES))
             for horizon in horizons:
                 target= features.shift_hour_key(issue, horizon)
                 if target is None:
@@ -106,21 +105,33 @@ def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "mode
                     "model_available": False,
                     "data_available": data_available,
                     "calibrated": False,
+                    "threshold": None,
+                    "input_source": "open-meteo-gfs",
+                    "input_latitude": lat,
+                    "input_longitude": lon,
+                    "input_features": {var: row.get(var) for var in features.VARIABLES} if row is not None else None,
                 }
                 if row is not None and data_available:
                     loader= model_loader or (lambda name, horizon, models_dir: load_model_for(Path(models_dir), horizon))
                     booster, version= loader(name, horizon, models_dir)
                     if booster is not None:
-                        vector= lgbm.row_vector(row)
-                        prob= float(booster.predict([vector])[0])
-                        metadata= registry.load_metadata(Path(models_dir)/"metadata.json")
-                        model_metadata= metadata.get("models", {}).get(str(horizon), metadata.get("models", {}).get(horizon, {}))
-                        calibrated= apply_isotonic(model_metadata.get("calibrator"), prob)
-                        if calibrated is not None:
-                            prob= calibrated
-                            record["calibrated"]= True
-                        record["probability"]= float(prob)
-                        record["model_available"]= True
-                        record["model_version"]= version
+                        try:
+                            vector= lgbm.row_vector(row)
+                            prob= float(booster.predict([vector])[0])
+                            model_metadata= metadata.get("models", {}).get(str(horizon), metadata.get("models", {}).get(horizon, {}))
+                            threshold= model_metadata.get("threshold")
+                            calibrated= apply_isotonic(model_metadata.get("calibrator"), prob)
+                            if calibrated is not None:
+                                prob= calibrated
+                                record["calibrated"]= True
+                            if 0<= prob<= 1:
+                                record["probability"]= prob
+                                record["threshold"]= threshold
+                                record["model_available"]= True
+                                record["model_version"]= version or metadata.get("version")
+                            else:
+                                record["error"]= "probability_out_of_range"
+                        except Exception:
+                            record["error"]= "prediction_failed"
                 records.append(record)
     return records

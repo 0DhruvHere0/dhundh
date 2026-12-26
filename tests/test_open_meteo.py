@@ -12,6 +12,7 @@ def test_build_query_uses_provider_variables_and_dates():
     assert "start_date=2026-12-19" in url
     assert "end_date=2026-12-20" in url
     assert "wind_speed_unit=ms" in url
+    assert "timezone=GMT" in url
 
 
 def test_fetch_hourly_parses_array_series_and_maps_features(monkeypatch):
@@ -40,7 +41,7 @@ def test_fetch_hourly_parses_array_series_and_maps_features(monkeypatch):
     assert rows[0]["t2m"]== 12.5
     assert rows[0]["d2m"]== 8.0
     assert rows[0]["blh"]== 400.0
-    assert rows[0]["lcc"]== 20.0
+    assert rows[0]["lcc"]== 0.2
     assert rows[0]["t925"]== 8.5
     assert rows[0]["t850"]== 5.0
     assert abs(rows[0]["u"])<1e-9

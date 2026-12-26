@@ -5,11 +5,14 @@ import sys
 from pathlib import Path
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from dhundh import config, db
 from dhundh.data_processing import observations
+from dhundh.evaluation.verification import prediction_label
+from dhundh.evaluation.verification import verify_predictions
 from dhundh.pipelines.metar_audit import classify
 
 
@@ -29,27 +32,26 @@ def main():
         return
     engine= db.get_engine()
     now=datetime.now(timezone.utc)
-    with engine.connect() as connection:
-        rows= list(connection.execute(select(db.Prediction, db.Station.name).join(db.Station, db.Station.id==db.Prediction.station_id).where(db.Prediction.target_time<=now).order_by(db.Prediction.target_time)))
+    with Session(engine) as session:
+        rows= list(session.execute(select(db.Prediction, db.Station.name).join(db.Station, db.Station.id==db.Prediction.station_id).where(db.Prediction.target_time<=now).order_by(db.Prediction.target_time)))
     if not rows:
         print("verification: no due predictions")
         return
-    start= min(utc(row.Prediction.target_time) for row in rows).strftime("%Y-%m-%dT%H:00:00Z")
-    end=(max(utc(row.Prediction.target_time) for row in rows)+timedelta(hours=1)).strftime("%Y-%m-%dT%H:00:00Z")
+    predictions= [row[0] for row in rows]
+    start= min(utc(prediction.target_time) for prediction in predictions).strftime("%Y-%m-%dT%H:00:00Z")
+    end=(max(utc(prediction.target_time) for prediction in predictions)+timedelta(hours=1)).strftime("%Y-%m-%dT%H:00:00Z")
     hourly= observations.load_hourly(start, end, station=config.STATION, network=config.NETWORK)
-    counts={"hit":0, "missed":0, "false_alarm":0, "correct_negative":0, "unknown":0}
-    for row in rows:
-        prediction=row.Prediction
-        actual= hourly.get(timestamp(prediction.target_time))
-        label= None if prediction.probability is None else int(prediction.probability>= (prediction.threshold if prediction.threshold is not None else .5))
+    observations_by_hour= {key: classify(value) for key, value in hourly.items()}
+    prediction_records= [{"prediction_id": prediction.id, "target_time": timestamp(prediction.target_time), "probability": prediction.probability, "threshold": prediction.threshold} for prediction in predictions]
+    report= verify_predictions(prediction_records, observations_by_hour)
+    for prediction, record in zip(predictions, prediction_records):
+        actual= observations_by_hour.get(record["target_time"])
+        label= prediction_label(record)
         if actual is None or label is None:
-            counts["unknown"]+=1
             continue
-        fog= classify(actual)=="fog"
-        key="hit" if label and fog else "missed" if not label and fog else "false_alarm" if label else "correct_negative"
-        counts[key]+=1
-        db.add_verification(prediction.id, prediction.target_time, hit=int(key=="hit"), missed=int(key=="missed"), false_alarm=int(key=="false_alarm"), correct_negative=int(key=="correct_negative"))
-    print(f"verification: {counts}")
+        fog= actual== "fog"
+        db.add_verification(prediction.id, prediction.target_time, hit=int(label==1 and fog), missed=int(label==0 and fog), false_alarm=int(label==1 and not fog), correct_negative=int(label==0 and not fog))
+    print(f"verification: {report}")
 
 
 if __name__=="__main__":

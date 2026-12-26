@@ -39,3 +39,9 @@ Run the snapshot validation with:
 ```
 
 ERA5 ingestion requires `CDS_API_TOKEN`; production persistence requires `DATABASE_URL` or `NEON_DATABASE_URL`.
+
+## Operational checks
+
+A real current Open-Meteo GFS response for VIDP was fetched successfully. It returned UTC/GMT hourly timestamps and all configured variables; low cloud cover was returned in percent and is normalized to the 0–1 convention used by the ERA5 feature path. No saved VIDP model artifacts are present, so M6 correctly produced unavailable probabilities rather than zeros.
+
+The M6 writer was exercised against local SQLite twice. The rerun remained idempotent at one station, four issue-time forecast-input rows and twelve prediction rows. Neon PostgreSQL was not tested because no database URL is configured.

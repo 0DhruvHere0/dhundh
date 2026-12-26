@@ -54,7 +54,7 @@ See `docs/frontend-integration-contract.md`. The snapshot is `frontend/snapshot.
 
 ## Real integrations verified
 
-- None fully: no CDS token, no Neon database, no live Open-Meteo model run and no project model artifacts.
+- None fully: no CDS token, no Neon database, no project model artifacts; a real Open-Meteo VIDP response has been fetched and validated, but it has not produced a model probability.
 
 ## Mock-only integrations
 
@@ -63,7 +63,7 @@ See `docs/frontend-integration-contract.md`. The snapshot is `frontend/snapshot.
 ## Known limitations
 
 - Real LightGBM requires the native OpenMP runtime; this macOS environment now has Homebrew `libomp` installed and the native cycle was verified.
-- ERA5/GFS pressure-level variables (t925, t850) are not available from Open-Meteo; ERA5 path is unverified without credentials.
+- ERA5/GFS distributions require monitoring; Open-Meteo supplies t925/t850 and its low-cloud percentage is normalized to the ERA5 fraction convention. ERA5 path remains unverified without credentials.
 - The dashboard snapshot currently has no current weather or model probabilities (data unavailable); the contract supports them via `null`/`available: false`.
 
 ## Recommended review priorities

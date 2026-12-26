@@ -82,7 +82,7 @@ cd frontend && python -m http.server 8000
 - ERA5 CDS ingestion: requires a CDS API token; no credentials were available, so ingestion is implemented but not exercised.
 - LightGBM training/loading: verified locally with Homebrew `libomp`; no project model has been trained because the real ERA5 dataset is not present.
 - Neon PostgreSQL: database layer implemented with env-var configuration; integration tests use SQLite.
-- Open-Meteo live forecast: the VIDP request shape, variables and units were verified against the provider; live model inference remains unavailable without trained artifacts.
+- Open-Meteo live forecast: a real VIDP GFS response was verified, including UTC timestamps, units, required variables and low-cloud conversion from percent to the ERA5 fraction convention; live model inference remains unavailable without trained artifacts.
 
 The scheduled inference and verification workflows are dormant until the `DATABASE_URL` GitHub secret is configured. Model artifacts must also be supplied in the `models/` directory or downloaded by a release/artifact step before probabilities can be generated.
 

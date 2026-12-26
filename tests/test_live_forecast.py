@@ -16,6 +16,8 @@ def make_rows(now):
             "v": 2.0,
             "blh": 500.0,
             "lcc": 2.0,
+            "t925": 280.0,
+            "t850": 270.0,
         })
     return rows
 

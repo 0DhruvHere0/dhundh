@@ -25,7 +25,7 @@ def throttle():
 
 
 def build_query(lat, lon, start, end, vars):
-    params= [f"latitude={lat}", f"longitude={lon}", f"hourly={','.join(vars)}", f"start_date={str(start)[:10]}", f"end_date={str(end)[:10]}", "wind_speed_unit=ms"]
+    params= [f"latitude={lat}", f"longitude={lon}", f"hourly={','.join(vars)}", f"start_date={str(start)[:10]}", f"end_date={str(end)[:10]}", "wind_speed_unit=ms", "timezone=GMT"]
     return BASE_URL + "?" + "&".join(params)
 
 
@@ -95,7 +95,10 @@ def fetch_hourly(lat=None, lon=None, start=None, end=None, vars=None, cache_dir=
         for var in vars:
             if var in ("wind_speed_10m", "wind_direction_10m"):
                 continue
-            row[FEATURE_VARIABLES.get(var,var)]= to_float(series_value(series,var,index,key))
+            value= to_float(series_value(series,var,index,key))
+            if var== "cloud_cover_low" and value is not None:
+                value= value/ 100.0
+            row[FEATURE_VARIABLES.get(var,var)]= value
         speed= to_float(series_value(series,"wind_speed_10m",index,key))
         direction= to_float(series_value(series,"wind_direction_10m",index,key))
         row["u"], row["v"]= wind_components(speed,direction)

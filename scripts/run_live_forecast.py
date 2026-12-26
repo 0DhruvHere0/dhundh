@@ -34,6 +34,8 @@ def main():
         if station is None:
             failed+= 1
             continue
+        input_values= record.get("input_features") or {}
+        db.add_forecast_input(station, parse_timestamp(record["issue_time"]), t2m= input_values.get("t2m"), d2m= input_values.get("d2m"), u= input_values.get("u"), v= input_values.get("v"), blh= input_values.get("blh"), lcc= input_values.get("lcc"), source= record.get("input_source"))
         if record.get("probability") is None:
             unavailable+= 1
         db.add_prediction(station, parse_timestamp(record["issue_time"]), parse_timestamp(record["target_time"]), record["horizon"], record.get("probability"), record.get("threshold"), record.get("model_version"))

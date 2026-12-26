@@ -13,6 +13,8 @@ from sqlalchemy import (
     create_engine,
     insert,
     select,
+    inspect,
+    text,
 )
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.exc import IntegrityError
@@ -34,6 +36,9 @@ def init_db(engine=None):
     if engine is None:
         engine= get_engine()
     Base.metadata.create_all(engine)
+    if "source" not in {column["name"] for column in inspect(engine).get_columns("forecast_inputs")}:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE forecast_inputs ADD COLUMN source VARCHAR"))
     return engine
 
 
@@ -73,6 +78,7 @@ class ForecastInput(Base):
     v= Column(Float)
     blh= Column(Float)
     lcc= Column(Float)
+    source= Column(String)
     __table_args__= (Index("ix_forecast_inputs_station_issue", "station_id", "issue_time"), UniqueConstraint("station_id", "issue_time"))
 
 
@@ -128,14 +134,14 @@ def add_observation(station, observed_at, temperature=None, dew_point=None, wind
         return connection.execute(select(Observation).where(Observation.station_id == station.id, Observation.observed_at == observed_at)).first()
 
 
-def add_forecast_input(station, issue_time, t2m=None, d2m=None, u=None, v=None, blh=None, lcc=None):
+def add_forecast_input(station, issue_time, t2m=None, d2m=None, u=None, v=None, blh=None, lcc=None, source=None):
     engine= get_engine()
     with engine.begin() as connection:
         existing= connection.execute(select(ForecastInput).where(ForecastInput.station_id == station.id, ForecastInput.issue_time == issue_time)).first()
         if existing is not None:
             return existing
         try:
-            connection.execute(insert(ForecastInput).values(station_id= station.id, issue_time= issue_time, t2m= t2m, d2m= d2m, u= u, v= v, blh= blh, lcc= lcc))
+            connection.execute(insert(ForecastInput).values(station_id= station.id, issue_time= issue_time, t2m= t2m, d2m= d2m, u= u, v= v, blh= blh, lcc= lcc, source= source))
         except IntegrityError:
             pass
     with engine.connect() as connection:
