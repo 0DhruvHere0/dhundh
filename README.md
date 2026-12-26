@@ -93,3 +93,5 @@ The deployable output is the `frontend/` directory. It contains no server-side r
 ## Data
 
 Raw data is kept outside Git under `data/raw`, processed data under `data/processed`. Winter reports are written to `data/processed/winter_reports.json`.
+
+See [`docs/data-audit.md`](docs/data-audit.md) for the measured METAR coverage and the current ERA5 training-data blocker.
