@@ -1,4 +1,5 @@
 import calendar
+import json
 import os
 import time
 from pathlib import Path
@@ -17,6 +18,7 @@ SINGLE_DATASET= "reanalysis-era5-single-levels"
 PRESSURE_DATASET= "reanalysis-era5-pressure-levels"
 SINGLE_VARS= {"t2m": "2m_temperature", "d2m": "2m_dewpoint_temperature", "u": "10m_u_component_of_wind", "v": "10m_v_component_of_wind", "blh": "boundary_layer_height", "lcc": "low_cloud_cover"}
 _last_request= 0.0
+DOWNLOAD_MANIFEST= "data/raw/era5_downloads.json"
 
 def throttle(seconds= 1.1):
     global _last_request
@@ -83,29 +85,105 @@ def validate_netcdf(path, required_variables= ()):
     except Exception:
         return False
 
-def download_request(dataset, request, target, attempts= 3, client_factory= None, required_variables= ()):
+def _request_key(dataset, request, target):
+    payload= json.dumps({"dataset": dataset, "request": request, "target": str(target)}, sort_keys= True, separators= (",", ":"))
+    return payload
+
+def _read_manifest(path):
+    path= Path(path)
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"ERA5 download manifest is invalid: {path}") from error
+
+def _write_manifest(path, manifest):
+    path= Path(path)
+    path.parent.mkdir(parents= True, exist_ok= True)
+    temporary= path.with_suffix(path.suffix+ ".tmp")
+    temporary.write_text(json.dumps(manifest, indent= 2, sort_keys= True)+ "\n")
+    temporary.replace(path)
+
+def _manifest_key(dataset, request, target):
+    return _request_key(dataset, request, target)
+
+def download_request(dataset, request, target, attempts= 1, client_factory= None, required_variables= (), manifest_path= DOWNLOAD_MANIFEST, request_id= None):
     target= Path(target)
     if validate_netcdf(target, required_variables):
         return target
+    manifest= _read_manifest(manifest_path)
+    key= _manifest_key(dataset, request, target)
+    previous= manifest.get(key, {})
+    if previous.get("status") in {"submitting", "accepted", "running"}:
+        request_id= previous.get("request_id", "unknown")
+        raise RuntimeError(f"ERA5 request already exists for {target}: {request_id}")
+    if previous.get("status")== "failed":
+        raise RuntimeError(f"ERA5 request previously failed for {target}; inspect {manifest_path} before retrying")
     if target.exists():
         target.unlink()
     target.parent.mkdir(parents= True, exist_ok= True)
     client= client_factory() if client_factory else _client()
-    last= None
-    for attempt in range(attempts):
-        try:
-            throttle()
-            client.retrieve(dataset, request, str(target))
-            if not validate_netcdf(target, required_variables):
-                raise RuntimeError(f"CDS returned an invalid NetCDF file for {dataset}")
-            return target
-        except Exception as error:
-            last= error
-            if target.exists():
-                target.unlink()
-            if attempt+ 1< attempts:
-                time.sleep(2** attempt)
-    raise RuntimeError(f"CDS download failed for {dataset}: {last}")
+    manifest[key]= {"dataset": dataset, "target": str(target), "status": "submitting", "request_id": request_id, "request": request}
+    _write_manifest(manifest_path, manifest)
+    try:
+        throttle()
+        result= client.retrieve(dataset, request, str(target))
+        remote_id= getattr(result, "request_id", None) or getattr(result, "job_id", None) or request_id
+        manifest[key]["request_id"]= remote_id
+        manifest[key]["status"]= "running"
+        _write_manifest(manifest_path, manifest)
+        if not validate_netcdf(target, required_variables):
+            raise RuntimeError(f"CDS returned an invalid NetCDF file for {dataset}")
+        manifest[key]["status"]= "successful"
+        _write_manifest(manifest_path, manifest)
+        return target
+    except Exception as error:
+        if target.exists():
+            target.unlink()
+        manifest[key]["status"]= "failed"
+        manifest[key]["error"]= str(error)[:500]
+        _write_manifest(manifest_path, manifest)
+        raise RuntimeError(f"CDS download failed for {dataset}: {error}") from error
+
+def _cache_chunks(lat, lon, start, end, vars, cache_dir):
+    chunks= []
+    for chunk_start, chunk_end in month_chunks(start, end):
+        single_names= [name for name in vars if name in SINGLE_VARS]
+        single_path= cache_path_for(lat, lon, chunk_start.strftime("%Y-%m"), chunk_end.strftime("%Y-%m"), single_names, cache_dir, "single")
+        pressure_path= cache_path_for(lat, lon, chunk_start.strftime("%Y-%m"), chunk_end.strftime("%Y-%m"), ["t925", "t850"], cache_dir, "pressure")
+        chunks.append((chunk_start, chunk_end, single_path, pressure_path, single_names))
+    return chunks
+
+def missing_cache_chunks(lat, lon, start, end, vars, cache_dir):
+    missing= []
+    for chunk_start, chunk_end, single_path, pressure_path, single_names in _cache_chunks(lat, lon, start, end, vars, cache_dir):
+        single_required= ["u10" if name=="u" else "v10" if name=="v" else name for name in single_names]
+        missing_parts= []
+        if not validate_netcdf(single_path, single_required):
+            missing_parts.append(str(single_path))
+        if not validate_netcdf(pressure_path, ["t"]):
+            missing_parts.append(str(pressure_path))
+        if missing_parts:
+            missing.append({"start": chunk_start.isoformat(), "end": chunk_end.isoformat(), "files": missing_parts})
+    return missing
+
+def download_cached(lat= None, lon= None, start= None, end= None, vars= None, cache_dir= None, client_factory= None, manifest_path= DOWNLOAD_MANIFEST):
+    lat= config.ERA5_LAT if lat is None else lat
+    lon= config.ERA5_LON if lon is None else lon
+    start= config.ERA5_START if start is None else start
+    end= config.ERA5_END if end is None else end
+    vars= config.ERA5_VARS if vars is None else vars
+    cache_dir= config.RAW_DIR if cache_dir is None else cache_dir
+    results= []
+    for chunk_start, chunk_end, single_path, pressure_path, single_names in _cache_chunks(lat, lon, start, end, vars, cache_dir):
+        chunk_start_text= chunk_start.strftime("%Y-%m-%dT%H:%M:%SZ")
+        chunk_end_text= chunk_end.strftime("%Y-%m-%dT%H:%M:%SZ")
+        single_request= build_request(lat, lon, chunk_start_text, chunk_end_text, [SINGLE_VARS[name] for name in single_names])
+        pressure_request= build_request(lat, lon, chunk_start_text, chunk_end_text, ["temperature"], [925, 850])
+        results.append(download_request(SINGLE_DATASET, single_request, single_path, client_factory= client_factory, required_variables=["u10" if name=="u" else "v10" if name=="v" else name for name in single_names], manifest_path=manifest_path))
+        results.append(download_request(PRESSURE_DATASET, pressure_request, pressure_path, client_factory= client_factory, required_variables=["t"], manifest_path=manifest_path))
+    return results
 
 def _select_coordinate(dataset, lat, lon):
     latitude= "latitude" if "latitude" in dataset.coords else "lat"
@@ -136,7 +214,7 @@ def _netcdf_rows(single_path, pressure_path, lat, lon, start, end):
         rows.append(row)
     return rows
 
-def fetch_hourly(lat= None, lon= None, start= None, end= None, vars= None, cache_dir= None, client_factory= None):
+def fetch_hourly(lat= None, lon= None, start= None, end= None, vars= None, cache_dir= None, client_factory= None, allow_download= False):
     lat= config.ERA5_LAT if lat is None else lat
     lon= config.ERA5_LON if lon is None else lon
     start= config.ERA5_START if start is None else start
@@ -144,16 +222,16 @@ def fetch_hourly(lat= None, lon= None, start= None, end= None, vars= None, cache
     vars= config.ERA5_VARS if vars is None else vars
     cache_dir= config.RAW_DIR if cache_dir is None else cache_dir
     all_rows= []
-    for chunk_start, chunk_end in month_chunks(start, end):
+    chunks= _cache_chunks(lat, lon, start, end, vars, cache_dir)
+    missing= missing_cache_chunks(lat, lon, start, end, vars, cache_dir)
+    if missing and not allow_download:
+        details= "; ".join(f"{item['start']} to {item['end']}: {', '.join(item['files'])}" for item in missing)
+        raise FileNotFoundError(f"validated ERA5 cache files are missing or invalid; run scripts/download_era5.py first. Missing periods: {details}")
+    if missing and allow_download:
+        download_cached(lat, lon, start, end, vars, cache_dir, client_factory)
+    for chunk_start, chunk_end, single_path, pressure_path, single_names in chunks:
         chunk_start_text= chunk_start.strftime("%Y-%m-%dT%H:%M:%SZ")
         chunk_end_text= chunk_end.strftime("%Y-%m-%dT%H:%M:%SZ")
-        single_names= [name for name in vars if name in SINGLE_VARS]
-        single_path= cache_path_for(lat, lon, chunk_start.strftime("%Y-%m"), chunk_end.strftime("%Y-%m"), single_names, cache_dir, "single")
-        pressure_path= cache_path_for(lat, lon, chunk_start.strftime("%Y-%m"), chunk_end.strftime("%Y-%m"), ["t925", "t850"], cache_dir, "pressure")
-        single_request= build_request(lat, lon, chunk_start_text, chunk_end_text, [SINGLE_VARS[name] for name in single_names])
-        pressure_request= build_request(lat, lon, chunk_start_text, chunk_end_text, ["temperature"], [925, 850])
-        download_request(SINGLE_DATASET, single_request, single_path, client_factory= client_factory, required_variables= ["u10" if name=="u" else "v10" if name=="v" else name for name in single_names])
-        download_request(PRESSURE_DATASET, pressure_request, pressure_path, client_factory= client_factory, required_variables= ["t"])
         all_rows.extend(_netcdf_rows(single_path, pressure_path, lat, lon, chunk_start_text, chunk_end_text))
     by_time= {row["time"]: row for row in all_rows}
     return [by_time[key] for key in sorted(by_time)]

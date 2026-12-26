@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 import xarray as xr
+import json
 
 import dhundh.data_sources.era5 as source
 from dhundh import config
@@ -33,8 +34,9 @@ def test_download_request_is_resumable(tmp_path, monkeypatch):
             xr.Dataset({"t2m": (("time",), [10.0])}, coords= {"time": pd.date_range("2020-01-01", periods= 1)}).to_netcdf(target)
     monkeypatch.setattr(source, "throttle", lambda: None)
     target= tmp_path/"file.nc"
-    source.download_request("dataset", {"x": 1}, target, client_factory= lambda: Client())
-    source.download_request("dataset", {"x": 1}, target, client_factory= lambda: Client())
+    manifest= tmp_path/"manifest.json"
+    source.download_request("dataset", {"x": 1}, target, client_factory= lambda: Client(), manifest_path= manifest)
+    source.download_request("dataset", {"x": 1}, target, client_factory= lambda: Client(), manifest_path= manifest)
     assert len(calls)== 1
     assert source.validate_netcdf(target) is True
 
@@ -47,6 +49,59 @@ def test_validate_netcdf_rejects_invalid_and_accepts_required_variables(tmp_path
     valid.to_netcdf(valid_path)
     assert source.validate_netcdf(valid_path, ["t2m"]) is True
     assert source.validate_netcdf(valid_path, ["d2m"]) is False
+
+def test_fetch_hourly_missing_cache_never_downloads(tmp_path, monkeypatch):
+    calls= []
+    monkeypatch.setattr(source, "download_request", lambda *args, **kwargs: calls.append(args))
+    try:
+        source.fetch_hourly(start="2020-01-01T00:00:00Z", end="2020-01-01T01:00:00Z", cache_dir= tmp_path)
+    except FileNotFoundError as error:
+        assert "download_era5.py" in str(error)
+        assert "2020-01-01" in str(error)
+    else:
+        raise AssertionError("missing cache should fail before download")
+    assert calls== []
+
+def test_invalid_cached_files_are_reported_as_missing(tmp_path):
+    single= source.cache_path_for(28.56667, 77.11667, "2020-01", "2020-01", ["t2m", "d2m", "u", "v", "blh", "lcc"], tmp_path, "single")
+    pressure= source.cache_path_for(28.56667, 77.11667, "2020-01", "2020-01", ["t925", "t850"], tmp_path, "pressure")
+    single.parent.mkdir(parents=True, exist_ok=True)
+    single.write_bytes(b"invalid")
+    pressure.write_bytes(b"invalid")
+    missing= source.missing_cache_chunks(28.56667, 77.11667, "2020-01-01T00:00:00Z", "2020-01-01T01:00:00Z", config.ERA5_VARS, tmp_path)
+    assert len(missing)== 1
+    assert str(single) in missing[0]["files"]
+    assert str(pressure) in missing[0]["files"]
+
+def test_duplicate_accepted_request_is_blocked(tmp_path):
+    target= tmp_path/"file.nc"
+    request= {"year": ["2020"]}
+    manifest= tmp_path/"manifest.json"
+    key= source._manifest_key("dataset", request, target)
+    manifest.write_text(json.dumps({key: {"status": "accepted", "request_id": "existing-id"}}))
+    try:
+        source.download_request("dataset", request, target, client_factory= lambda: None, manifest_path= manifest)
+    except RuntimeError as error:
+        assert "existing-id" in str(error)
+    else:
+        raise AssertionError("accepted request should not be resubmitted")
+
+def test_download_cached_validates_mocked_files(tmp_path):
+    class Client:
+        def retrieve(self, dataset, request, target):
+            if dataset== source.SINGLE_DATASET:
+                variables= {name: (("time", "latitude", "longitude"), np.ones((1, 1, 1))) for name in ("t2m", "d2m", "u10", "v10", "blh", "lcc")}
+            else:
+                variables= {"t": (("time", "level", "latitude", "longitude"), np.ones((1, 2, 1, 1)))}
+            coords= {"time": pd.date_range("2020-01-01", periods= 1), "latitude": [28.5], "longitude": [77.0]}
+            if dataset== source.PRESSURE_DATASET:
+                coords["level"]= [925, 850]
+            xr.Dataset(variables, coords= coords).to_netcdf(target)
+    manifest= tmp_path/"manifest.json"
+    paths= source.download_cached(start="2020-01-01T00:00:00Z", end="2020-01-01T01:00:00Z", cache_dir= tmp_path, client_factory= lambda: Client(), manifest_path= manifest)
+    assert len(paths)== 2
+    assert all(source.validate_netcdf(path) for path in paths)
+    assert json.loads(manifest.read_text())
 
 def test_netcdf_rows_selects_nearest_point_and_pressure_levels(tmp_path):
     times= pd.date_range("2020-01-01", periods= 2, freq= "h")
