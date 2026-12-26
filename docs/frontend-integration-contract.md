@@ -183,9 +183,9 @@ When populated, `verification` will contain (see `dhundh/evaluation/verification
 
 ## Which backend component produces live predictions
 
-The backend cannot currently generate live prediction snapshots:
+The checked-in snapshot currently contains no live prediction records:
 
-- Live fog probabilities require M4 model artifacts (unavailable in this environment: the LightGBM native library does not load here) and an M6 live forecast run over Open-Meteo data. Open-Meteo request shape and units were verified, but a trained production model is still unavailable.
+- Live fog probabilities require M4 model artifacts and an M6 live forecast run over Open-Meteo data. A real Open-Meteo VIDP response has been validated, but trained production artifacts are not present in this checkout.
 - Current weather and hourly forecast weather require observation data that is not stored in the snapshot source.
 
 The live prediction records required by `live[]` would come from `dhundh/pipelines/live_forecast.py` run with model artifacts in `models/` and forecast inputs from Open-Meteo; none of these are currently available.

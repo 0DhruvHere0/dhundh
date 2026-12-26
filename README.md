@@ -90,6 +90,14 @@ The scheduled inference and verification workflows are dormant until the `DATABA
 
 The deployable output is the `frontend/` directory. It contains no server-side runtime dependency. Generate a current snapshot before deployment, then publish the directory with Cloudflare Pages using no build command and `frontend` as the output directory when configuring from the repository root. The browser reads `snapshot.json` relative to `index.html` and shows explicit unavailable states when live records or model artifacts are absent.
 
+For a CLI deployment, install Wrangler and authenticate with a Cloudflare API token that has Pages deployment permission, then run:
+
+```bash
+npx wrangler pages deploy frontend --project-name <cloudflare-pages-project>
+```
+
+No Cloudflare credentials or Pages project are configured in this environment, so no public deployment is claimed. Before deploying, run `scripts/build_dashboard_snapshot.py`, `scripts/validate_dashboard_snapshot.py`, `node --check frontend/app.js`, and `python -m pytest -q`.
+
 ## Data
 
 Raw data is kept outside Git under `data/raw`, processed data under `data/processed`. Winter reports are written to `data/processed/winter_reports.json`.
