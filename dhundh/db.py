@@ -104,7 +104,13 @@ class VerificationResult(Base):
 def add_station(name, latitude=None, longitude=None):
     engine= get_engine()
     with engine.begin() as connection:
-        connection.execute(insert(Station).values(name= name, latitude= latitude, longitude= longitude))
+        existing= connection.execute(select(Station).where(Station.name == name)).first()
+        if existing is not None:
+            return existing
+        try:
+            connection.execute(insert(Station).values(name= name, latitude= latitude, longitude= longitude))
+        except IntegrityError:
+            pass
         return connection.execute(select(Station).where(Station.name == name)).first()
 
 

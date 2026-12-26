@@ -1,0 +1,47 @@
+import os
+from datetime import datetime, timezone
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from dhundh import config, db
+from dhundh.pipelines.live_forecast import run_live_forecast
+
+
+def parse_timestamp(value):
+    return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def main():
+    if not (os.environ.get("DATABASE_URL") or os.environ.get("NEON_DATABASE_URL")):
+        print("live inference skipped: DATABASE_URL or NEON_DATABASE_URL is not configured")
+        return
+    engine= db.init_db()
+    models_dir= os.environ.get("DHUNDH_MODELS_DIR", "models")
+    records= run_live_forecast(models_dir=models_dir)
+    stations= {}
+    for name, latitude, longitude in config.LIVE_LOCATIONS:
+        stations[name]= db.add_station(name, latitude, longitude)
+    written= 0
+    unavailable= 0
+    failed= 0
+    for record in records:
+        if record.get("error"):
+            failed+= 1
+            continue
+        station= stations.get(record["location"])
+        if station is None:
+            failed+= 1
+            continue
+        if record.get("probability") is None:
+            unavailable+= 1
+        db.add_prediction(station, parse_timestamp(record["issue_time"]), parse_timestamp(record["target_time"]), record["horizon"], record.get("probability"), record.get("threshold"), record.get("model_version"))
+        written+= 1
+    print(f"database={engine.url} predictions={written} unavailable={unavailable} failures={failed}")
+    if failed:
+        raise SystemExit(1)
+
+
+if __name__=="__main__":
+    main()

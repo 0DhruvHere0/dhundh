@@ -17,8 +17,8 @@ def engine(tmp_path, monkeypatch):
 def test_schema_creation_and_station_unique(engine):
     station= db.add_station("VIDP", 38.0, 78.0)
     assert station.id is not None
-    with pytest.raises(Exception):
-        db.add_station("VIDP", 38.0, 78.0)
+    duplicate= db.add_station("VIDP", 38.0, 78.0)
+    assert duplicate.id== station.id
 
 
 def test_prediction_dedup(engine):

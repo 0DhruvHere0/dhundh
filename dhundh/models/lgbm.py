@@ -39,15 +39,24 @@ def chronological_split(y, val_fraction= 0.2):
     return list(range(split)), list(range(split, len(y)))
 
 
-def train_classifier(X, y, n_estimators= 300, learning_rate= 0.05, num_leaves= 15, early_stopping_rounds= 30):
+def train_classifier(X, y, X_val=None, y_val=None, n_estimators= 300, learning_rate= 0.05, num_leaves= 15, early_stopping_rounds= 30):
     if lgb is None:
         raise RuntimeError("lightgbm is not available")
     X= np.asarray(X, dtype= "float64")
     y= np.asarray(y)
-    params= {"objective": "binary", "learning_rate": learning_rate, "num_leaves": num_leaves, "seed": 42, "verbose": -1}
+    params= {"objective": "binary", "learning_rate": learning_rate, "num_leaves": num_leaves, "seed": 42, "verbosity": -1}
     if len(np.unique(y))== 2:
-        params["is_unbalance"]= True
-        params["early_stopping_rounds"]= early_stopping_rounds
+        positive= int(np.sum(y== 1))
+        negative= int(np.sum(y== 0))
+        if positive and negative:
+            params["scale_pos_weight"]= negative/positive
     dtrain= lgb.Dataset(X, label= y)
-    booster= lgb.train(params, dtrain, num_boost_round= n_estimators)
+    valid_sets= [dtrain]
+    valid_names= ["training"]
+    callbacks= [lgb.log_evaluation(period= 0)]
+    if X_val is not None and y_val is not None and len(y_val):
+        valid_sets.append(lgb.Dataset(np.asarray(X_val, dtype= "float64"), label= np.asarray(y_val), reference= dtrain))
+        valid_names.append("validation")
+        callbacks.append(lgb.early_stopping(early_stopping_rounds, verbose= False))
+    booster= lgb.train(params, dtrain, num_boost_round= n_estimators, valid_sets= valid_sets, valid_names= valid_names, callbacks= callbacks)
     return booster

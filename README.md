@@ -32,6 +32,19 @@ Build the static dashboard snapshot (reads `data/processed/winter_reports.json`)
 
 ```
 .venv/bin/python scripts/build_dashboard_snapshot.py
+.venv/bin/python scripts/validate_dashboard_snapshot.py
+```
+
+Run live inference into the configured database:
+
+```
+DATABASE_URL='postgresql+psycopg://...' .venv/bin/python scripts/run_live_forecast.py
+```
+
+Run verification for due predictions:
+
+```
+DATABASE_URL='postgresql+psycopg://...' .venv/bin/python scripts/run_verification.py
 ```
 
 Serve the frontend (static files; any static server works, e.g. `python -m http.server`):
@@ -60,6 +73,7 @@ cd frontend && python -m http.server 8000
 - `dhundh/pipelines/` — audit, live forecast pipelines
 - `dhundh/db.py` — SQLAlchemy models (stations, observations, forecast inputs, predictions, verification results)
 - `scripts/` — runnable entry points
+- `.github/workflows/` — tests, six-hour inference and daily verification workflows
 - `frontend/` — static dashboard (Leaflet, dark weather-intelligence workspace with overview, forecast, historical, performance and about views)
 - `tests/` — unit tests (mocked external dependencies)
 
@@ -69,6 +83,8 @@ cd frontend && python -m http.server 8000
 - LightGBM training/loading: the installed binary could not load on this machine; training is mocked in tests and real training is unverified.
 - Neon PostgreSQL: database layer implemented with env-var configuration; integration tests use SQLite.
 - Open-Meteo live forecast: the VIDP request shape, variables and units were verified against the provider; live model inference remains unavailable without trained artifacts.
+
+The scheduled inference and verification workflows are dormant until the `DATABASE_URL` GitHub secret is configured. Model artifacts must also be supplied in the `models/` directory or downloaded by a release/artifact step before probabilities can be generated.
 
 ## Static deployment
 

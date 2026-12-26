@@ -62,7 +62,7 @@ def test_run_training_with_mocked_classifier(monkeypatch, tmp_path):
         def save_model(self, path):
             with open(path, "w") as f:
                 f.write("fake")
-    monkeypatch.setattr(train_script.lgbm, "train_classifier", lambda X, y: FakeBooster())
+    monkeypatch.setattr(train_script.lgbm, "train_classifier", lambda X, y, **kwargs: FakeBooster())
     frame= {
         "2024-01-01T00:00:00Z": {"t2m": 10.0, "d2m": 5.0, "u": 1.0, "v": 1.0, "blh": 500.0, "lcc": 2.0, "t925": 900.0, "t850": 850.0},
         "2024-01-01T01:00:00Z": {"t2m": 11.0, "d2m": 6.0, "u": 1.0, "v": 1.0, "blh": 510.0, "lcc": 2.0, "t925": 899.0, "t850": 851.0},

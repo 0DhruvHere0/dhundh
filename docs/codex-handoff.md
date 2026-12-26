@@ -22,7 +22,10 @@ Modular layout (Python package `dhundh`):
 - `dhundh/evaluation/verification.py` — M9: verify model predictions against subsequent METAR observations, persistence baseline (previous-hour fog state), event-level precision/recall.
 - `dhundh/pipelines/metar_audit.py` — audit pipeline: parse timestamps, expected inclusive hourly times, classification, event building (gap > 3h splits), report building, winter report writing.
 - `dhundh/pipelines/live_forecast.py` — M6: issue times every 6h, feature frames from forecast data up to the issue time (no leakage), model prediction for each horizon (12/24/36), idempotent records.
-- `dhundh/db.py` — SQLAlchemy models and helpers.
+- `dhundh/db.py` — SQLAlchemy models and idempotent helpers.
+- `scripts/run_live_forecast.py` — persist M6 records into the configured database.
+- `scripts/run_verification.py` — fetch due METAR observations and persist idempotent M9 results.
+- `scripts/validate_dashboard_snapshot.py` — validate the published static JSON contract.
 
 ## Commands to run the backend
 
@@ -40,8 +43,8 @@ Modular layout (Python package `dhundh`):
 ## Database schema overview (`dhundh/db.py`)
 
 - `stations(id, name unique, latitude, longitude)`
-- `observations(id, station_id FK, observed_at, temperature, dew_point, wind_speed, cloud_cover, vsby)` with index on (station_id, observed_at)
-- `forecast_inputs(id, station_id FK, issue_time, t2m, d2m, u, v, blh, lcc)` with index on (station_id, issue_time)
+- `observations(id, station_id FK, observed_at, temperature, dew_point, wind_speed, cloud_cover, vsby)` with index and unique constraint on (station_id, observed_at)
+- `forecast_inputs(id, station_id FK, issue_time, t2m, d2m, u, v, blh, lcc)` with index and unique constraint on (station_id, issue_time)
 - `predictions(id, station_id FK, issue_time, target_time, horizon, probability, threshold, model_version)` with unique constraint (station_id, issue_time, horizon); duplicates are rejected/deduped
 - `verification_results(id, prediction_id FK, observed_at, hit, missed, false_alarm, correct_negative)`
 

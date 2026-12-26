@@ -27,7 +27,7 @@ def run_training(frame, vis, horizons= (12, 24, 36), output_dir= "models"):
         y_train= [y[i] for i in split]
         X_val= [X[i] for i in rest]
         y_val= [y[i] for i in rest]
-        booster= lgbm.train_classifier(X_train, y_train)
+        booster= lgbm.train_classifier(X_train, y_train, X_val=X_val, y_val=y_val)
         raw_val= booster.predict(X_val)
         calibrator= fit_isotonic(y_val, raw_val)
         calibrated= isotonic_calibration(y_val, raw_val)
