@@ -52,6 +52,8 @@ def _report(frame, probabilities, threshold):
     return report
 
 def evaluate_dataset(dataset_path= "data/processed/training_dataset.parquet", models_dir= "models", output_path= "docs/evaluation-report.json"):
+    if not Path(dataset_path).exists():
+        raise FileNotFoundError(f"training dataset not found: {dataset_path}; run scripts/build_training_dataset.py first")
     frame= pd.read_parquet(dataset_path)
     metadata= registry.load_metadata(Path(models_dir)/ "metadata.json")
     reports= {}
