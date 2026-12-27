@@ -12,6 +12,9 @@ def test_dew_point_depression():
     assert abs(features.dew_point_depression(10.0, 5.0)- 5.0) < 1e-9
     assert features.dew_point_depression(None, 5.0) is None
 
+def test_relative_humidity_at_saturation_is_100_percent():
+    assert features.relative_humidity(10.0, 10.0)== 100.0
+
 
 def test_wind_speed():
     assert abs(features.wind_speed(3.0, 4.0)- 5.0) < 1e-9

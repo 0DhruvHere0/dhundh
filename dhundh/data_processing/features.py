@@ -30,9 +30,10 @@ def dew_point_temperature(temperature_c, relative_humidity):
 
 
 def relative_humidity(temperature_c, dew_point_c):
-    if dew_point_c is None or dew_point_c>= temperature_c:
+    if temperature_c is None or dew_point_c is None:
         return None
-    return saturation_vapour_pressure(dew_point_c)/ saturation_vapour_pressure(temperature_c)* 100
+    value= saturation_vapour_pressure(dew_point_c)/ saturation_vapour_pressure(temperature_c)* 100
+    return min(100.0, max(0.0, value))
 
 
 def dew_point_depression(temperature_c, dew_point_c):

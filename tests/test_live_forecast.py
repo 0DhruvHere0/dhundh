@@ -105,3 +105,17 @@ def test_run_live_forecast_marks_missing_issue_row_unavailable():
     assert len(records)== 4
     assert all(record["data_available"] is False for record in records)
     assert all(record["probability"] is None for record in records)
+
+def test_missing_derived_feature_makes_issue_unavailable():
+    rows= make_rows("2024-01-01T18:30:00Z")
+    rows= [row for row in rows if int(row["time"][11:13]) in {0, 6, 12, 18}]
+    records= live_forecast.run_live_forecast(
+        now="2024-01-01T18:30:00Z",
+        locations=[("VIDP",38.0,78.0)],
+        horizons=(12,),
+        models_dir="models",
+        fetcher=lambda **kwargs: rows,
+        model_loader=lambda name, horizon, models_dir: (FakeBooster(), "lightgbm-v1"),
+    )
+    assert all(record["data_available"] is False for record in records)
+    assert all(record["probability"] is None for record in records)

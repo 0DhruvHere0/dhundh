@@ -49,11 +49,19 @@ def load_model_for(models_dir, horizon):
     path= models_dir / f"model_h{horizon}.txt"
     if not path.exists():
         return None, None
+    metadata= registry.load_metadata(models_dir/ "metadata.json")
+    if metadata.get("feature_names")!= lgbm.feature_names():
+        return None, None
+    model_metadata= metadata.get("models", {}).get(str(horizon), metadata.get("models", {}).get(horizon))
+    if not model_metadata:
+        return None, None
+    expected_checksum= metadata.get("model_checksums", {}).get(str(horizon))
+    if not expected_checksum or registry.file_checksum(path)!= expected_checksum:
+        return None, None
     try:
         booster= registry.load_model(path)
     except Exception:
         return None, None
-    metadata= registry.load_metadata(models_dir/ "metadata.json")
     return booster, metadata.get("version", "lightgbm")
 
 
@@ -86,7 +94,7 @@ def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "mode
             upto= frame_from_rows(rows, upto= issue)
             feature_rows= features.build_feature_frame(upto)
             row= next((item for item in feature_rows if item["time"]== issue),None)
-            data_available= bool(row is not None and all(row.get(var) is not None for var in features.VARIABLES))
+            data_available= bool(row is not None and all(row.get(var) is not None for var in lgbm.feature_names()))
             for horizon in horizons:
                 target= features.shift_hour_key(issue, horizon)
                 if target is None:

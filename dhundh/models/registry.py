@@ -1,5 +1,7 @@
+import hashlib
 import json
 from pathlib import Path
+
 from . import lgbm
 try:
     import lightgbm as lgb
@@ -19,9 +21,24 @@ def load_model(path):
     return lgb.Booster(model_file= str(path))
 
 
-def save_metadata(models, path):
-    payload= {"version": "1.0", "feature_names": lgbm.feature_names(), "models": models}
+MODEL_VERSION= "1.0"
+FEATURE_SCHEMA_VERSION= "1.0"
+
+def file_checksum(path):
+    digest= hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for block in iter(lambda: handle.read(1024* 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+def save_metadata(models, path, provenance= None):
     path= Path(path)
+    checksums= {}
+    for horizon in models:
+        model_path= path.parent/ f"model_h{horizon}.txt"
+        if model_path.exists():
+            checksums[str(horizon)]= file_checksum(model_path)
+    payload= {"version": MODEL_VERSION, "feature_schema_version": FEATURE_SCHEMA_VERSION, "feature_names": lgbm.feature_names(), "supported_horizons": sorted(int(horizon) for horizon in models), "model_checksums": checksums, "provenance": provenance or {}, "models": models}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent= 1))
     return payload

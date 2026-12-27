@@ -2,6 +2,15 @@
 
 Historical and live fog forecasting for the VIDP station (India).
 
+## Current status
+
+- IMPLEMENTED: METAR audit, ERA5 cache/download safeguards, shared feature engineering, LightGBM training code, evaluation utilities, GFS input parsing, database layer, verification logic, and static dashboard.
+- TESTED: 101 automated tests, Python compilation, JavaScript syntax, snapshot validation, and a real VIDP Open-Meteo response.
+- BLOCKED: real model training and live probabilities because no validated ERA5 NetCDF files or training dataset are present locally, and no model artifacts are stored in Git.
+- NOT OPERATIONAL: scheduled live inference and long-term verification. They require validated model artifacts, `DATABASE_URL`, and subsequent real observations.
+
+No production forecast probabilities or model performance metrics are claimed until the real ERA5-to-model pipeline has completed.
+
 ## Setup
 
 - Python 3.11+ with the project virtual environment: `.venv`
@@ -22,10 +31,28 @@ Regenerate winter reports:
 .venv/bin/python -m dhundh.pipelines.metar_audit
 ```
 
-Train LightGBM models for the 12h, 24h and 36h horizons (uses shared M3 feature frames; target = issue time + horizon):
+Download and validate missing ERA5 monthly files explicitly:
+
+```
+.venv/bin/python scripts/download_era5.py --start 2010-11-01T00:00:00Z --end 2024-03-01T00:00:00Z
+```
+
+Build the training dataset from validated local ERA5 files. This command never contacts CDS:
+
+```
+.venv/bin/python scripts/build_training_dataset.py --start 2010-11-01T00:00:00Z --end 2024-03-01T00:00:00Z
+```
+
+Train LightGBM models for the 12h, 24h and 36h horizons:
 
 ```
 .venv/bin/python scripts/train_models.py
+```
+
+Validate model files, metadata, feature schema and checksums before inference:
+
+```
+.venv/bin/python scripts/validate_model_artifacts.py --models-dir models
 ```
 
 Build the static dashboard snapshot (reads `data/processed/winter_reports.json`):
@@ -79,12 +106,12 @@ cd frontend && python -m http.server 8000
 
 ## Unverified integrations
 
-- ERA5 CDS ingestion: requires a CDS API token; no credentials were available, so ingestion is implemented but not exercised.
+- ERA5 CDS ingestion: requires accepted dataset terms and a CDS API token; no successful historical ERA5 file has been validated in this repository yet.
 - LightGBM training/loading: verified locally with Homebrew `libomp`; no project model has been trained because the real ERA5 dataset is not present.
 - Neon PostgreSQL: database layer implemented with env-var configuration; integration tests use SQLite.
 - Open-Meteo live forecast: a real VIDP GFS response was verified, including UTC timestamps, units, required variables and low-cloud conversion from percent to the ERA5 fraction convention; live model inference remains unavailable without trained artifacts.
 
-The scheduled inference and verification workflows are dormant until the `DATABASE_URL` GitHub secret is configured. Model artifacts must also be supplied in the `models/` directory or downloaded by a release/artifact step before probabilities can be generated.
+The scheduled inference and verification workflows are dormant until the `DATABASE_URL` GitHub secret is configured. Model artifacts must also be supplied in the `models/` directory or downloaded by a deliberate release/artifact step before probabilities can be generated. The live workflow validates artifact metadata and checksums before running.
 
 ## Static deployment
 

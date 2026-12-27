@@ -23,14 +23,20 @@ url: https://cds.climate.copernicus.eu/api
 key: <PERSONAL-ACCESS-TOKEN>
 ```
 
-or the environment variables `CDS_API_TOKEN` and optionally `CDS_API_URL`. Then run:
+or the environment variables `CDS_API_TOKEN` and optionally `CDS_API_URL`. Download missing monthly files explicitly:
 
 ```bash
 .venv/bin/pip install -r requirements.txt
+.venv/bin/python scripts/download_era5.py --start 2010-11-01T00:00:00Z --end 2024-03-01T00:00:00Z
+```
+
+The downloader resumes from validated monthly NetCDF files and records request state in `data/raw/era5_downloads.json`. It does not automatically retry a rejected request. After downloads complete, build the dataset locally:
+
+```bash
 .venv/bin/python scripts/build_training_dataset.py --start 2010-11-01T00:00:00Z --end 2024-03-01T00:00:00Z
 ```
 
-The command downloads only missing monthly files and writes `data/processed/training_dataset.parquet` outside Git.
+Dataset construction never contacts CDS. Missing or invalid periods are reported with the exact files that must be downloaded.
 
 ## M3 dataset rules
 
@@ -57,6 +63,16 @@ This writes `docs/evaluation-report.json` and evaluates the untouched 2023 winte
 ## M5 evaluation
 
 The evaluation utilities provide PR-AUC, precision, recall, false-alarm rate, Brier score, confusion matrices, reliability bins, fog-event grouping and day-level bootstrap support. A held-out metric must only be calculated after feature, model, calibration and threshold decisions are frozen. Until ERA5 is downloaded and the real dataset is built, there are no valid model metrics to report.
+
+## Model artifacts
+
+Model files are intentionally excluded from Git. A valid model directory contains `model_h12.txt`, `model_h24.txt`, `model_h36.txt`, and `metadata.json`. Metadata records the feature schema, supported horizons and SHA-256 checksums. Validate an artifact directory with:
+
+```bash
+.venv/bin/python scripts/validate_model_artifacts.py --models-dir models
+```
+
+Live inference rejects missing, incompatible or checksum-mismatched artifacts and leaves probabilities unavailable.
 
 ## Verified locally
 

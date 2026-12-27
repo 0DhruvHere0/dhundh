@@ -42,7 +42,7 @@ def run_training(frame, vis, horizons= (12, 24, 36), output_dir= "models"):
         registry.save_model(booster, path)
         models[horizon]= {"threshold": threshold, "calibrated": True, "calibrator": calibrator}
     if models:
-        registry.save_metadata(models, Path(output_dir)/"metadata.json")
+        registry.save_metadata(models, Path(output_dir)/"metadata.json", {"mode": "feature-frame", "horizons": list(horizons)})
     return models
 
 def train_dataset(path= "data/processed/training_dataset.parquet", output_dir= "models", horizons= (12, 24, 36)):
@@ -56,7 +56,7 @@ def train_dataset(path= "data/processed/training_dataset.parquet", output_dir= "
         subset= frame[frame[target].notna()].copy()
         subset["label"]= (subset[target]< 1000.0).astype("int64")
         metadata[str(horizon)]= train_horizon(subset, horizon, output_dir, {"dataset": path})
-    registry.save_metadata(metadata, Path(output_dir)/ "metadata.json")
+    registry.save_metadata(metadata, Path(output_dir)/ "metadata.json", {"dataset": str(path), "horizons": list(horizons)})
     return metadata
 
 if __name__== "__main__":
