@@ -54,7 +54,7 @@ def checksum(path):
 
 def download(url, destination):
     scheme= urlparse(url).scheme.lower()
-    if scheme not in {"https", "http", "file"}:
+    if scheme not in {"https", "file"}:
         raise ArtifactDownloadError("artifact URL must use https")
     try:
         with urllib.request.urlopen(url, timeout=60) as response, Path(destination).open("wb") as handle:
