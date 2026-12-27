@@ -5,6 +5,10 @@ on:
   schedule:
     - cron: "7 */6 * * *"
 
+concurrency:
+  group: dhundh-live-inference
+  cancel-in-progress: false
+
 jobs:
   inference:
     runs-on: ubuntu-latest
@@ -15,6 +19,33 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+      - name: Check required workflow configuration
+        env:
+          DHUNDH_MODEL_ARTIFACT_URL: ${{ secrets.DHUNDH_MODEL_ARTIFACT_URL }}
+          DHUNDH_MODEL_ARTIFACT_SHA256: ${{ secrets.DHUNDH_MODEL_ARTIFACT_SHA256 }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          missing=0
+          if [ -z "$DHUNDH_MODEL_ARTIFACT_URL" ]; then
+            echo "::error title=Missing model artifact URL::Configure the DHUNDH_MODEL_ARTIFACT_URL repository secret."
+            missing=1
+          fi
+          if [ -z "$DHUNDH_MODEL_ARTIFACT_SHA256" ]; then
+            echo "::error title=Missing model artifact checksum::Configure the DHUNDH_MODEL_ARTIFACT_SHA256 repository secret."
+            missing=1
+          fi
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error title=Missing database URL::Configure the DATABASE_URL repository secret."
+            missing=1
+          fi
+          if [ "$missing" -ne 0 ]; then
+            {
+              echo "## Dhundh live inference blocked"
+              echo "Required repository secrets are missing. No forecast was generated."
+              echo "Configure DHUNDH_MODEL_ARTIFACT_URL, DHUNDH_MODEL_ARTIFACT_SHA256, and DATABASE_URL."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
       - name: Fetch approved model artifacts
         env:
           DHUNDH_MODEL_ARTIFACT_URL: ${{ secrets.DHUNDH_MODEL_ARTIFACT_URL }}
