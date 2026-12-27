@@ -62,7 +62,7 @@ Package validated models for a versioned GitHub Release:
 .venv/bin/python scripts/package_model_artifacts.py --models-dir models --output /tmp/dhundh-models.tar.gz
 ```
 
-Publish that archive as a release asset, then configure repository variables `DHUNDH_MODEL_ARTIFACT_URL` and `DHUNDH_MODEL_ARTIFACT_SHA256`. The live workflow downloads the exact URL, verifies the outer SHA-256 and the internal model checksums, and only then runs inference.
+Publish that archive as a release asset, then configure repository secrets `DHUNDH_MODEL_ARTIFACT_URL` and `DHUNDH_MODEL_ARTIFACT_SHA256`. The live workflow downloads the exact URL, verifies the outer SHA-256 and the internal model checksums, and only then runs inference. The URL is kept as a secret because release URLs may contain signed query parameters.
 
 Build the static dashboard snapshot (reads `data/processed/winter_reports.json`):
 

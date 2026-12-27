@@ -82,7 +82,7 @@ To distribute approved models without committing them to Git, package the valida
 .venv/bin/python scripts/package_model_artifacts.py --models-dir models --output /tmp/dhundh-models.tar.gz
 ```
 
-Upload the archive to a versioned GitHub Release and configure repository variables `DHUNDH_MODEL_ARTIFACT_URL` and `DHUNDH_MODEL_ARTIFACT_SHA256`. The live workflow fetches that exact URL, checks the archive digest, safely extracts only the four expected files, and validates the embedded metadata checksums before using the models.
+Upload the archive to a versioned GitHub Release and configure repository secrets `DHUNDH_MODEL_ARTIFACT_URL` and `DHUNDH_MODEL_ARTIFACT_SHA256`. The live workflow fetches that exact URL, checks the archive digest, safely extracts only the four expected files, and validates the embedded metadata checksums before using the models. Missing configuration, HTTP authentication failures, checksum mismatches, invalid archives and model validation failures are reported as separate errors.
 
 ## Verified locally
 

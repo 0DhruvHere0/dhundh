@@ -1,6 +1,5 @@
 import hashlib
 import tarfile
-from urllib.error import URLError
 
 import pytest
 
@@ -14,14 +13,31 @@ def archive(path, files):
             output.add(path.parent/name, arcname=name, recursive=False)
 
 def test_fetch_requires_artifact_configuration(tmp_path):
-    with pytest.raises(URLError):
-        fetch_model_artifacts.install_archive("file:///missing", "bad", tmp_path/"models")
+    with pytest.raises(fetch_model_artifacts.ArtifactConfigurationError, match="DHUNDH_MODEL_ARTIFACT_URL"):
+        fetch_model_artifacts.artifact_configuration(None, "abc")
+    with pytest.raises(fetch_model_artifacts.ArtifactConfigurationError, match="DHUNDH_MODEL_ARTIFACT_SHA256"):
+        fetch_model_artifacts.artifact_configuration("https://example.invalid/model.tar.gz", None)
 
 def test_fetch_rejects_checksum_mismatch(tmp_path):
     path= tmp_path/"models.tar.gz"
     archive(path, {name: name for name in fetch_model_artifacts.MODEL_FILES})
-    with pytest.raises(ValueError, match="checksum mismatch"):
+    with pytest.raises(fetch_model_artifacts.ArtifactChecksumError, match="checksum mismatch"):
         fetch_model_artifacts.install_archive(path.as_uri(), "0"*64, tmp_path/"models")
+
+def test_fetch_rejects_invalid_archive(tmp_path):
+    path= tmp_path/"models.tar.gz"
+    path.write_bytes(b"not-an-archive")
+    digest= hashlib.sha256(path.read_bytes()).hexdigest()
+    with pytest.raises(fetch_model_artifacts.ArtifactArchiveError):
+        fetch_model_artifacts.install_archive(path.as_uri(), digest, tmp_path/"models")
+
+def test_fetch_wraps_model_validation_failure(tmp_path, monkeypatch):
+    path= tmp_path/"models.tar.gz"
+    archive(path, {name: name for name in fetch_model_artifacts.MODEL_FILES})
+    monkeypatch.setattr(fetch_model_artifacts, "validate", lambda path: (_ for _ in ()).throw(FileNotFoundError("missing model_h24.txt")))
+    digest= hashlib.sha256(path.read_bytes()).hexdigest()
+    with pytest.raises(fetch_model_artifacts.ArtifactValidationError, match="missing model_h24"):
+        fetch_model_artifacts.install_archive(path.as_uri(), digest, tmp_path/"models")
 
 def test_fetch_extracts_only_expected_root_files(tmp_path, monkeypatch):
     path= tmp_path/"models.tar.gz"
