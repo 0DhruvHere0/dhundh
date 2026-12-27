@@ -4,6 +4,8 @@ pandas
 pyarrow
 pytest
 xarray
+h5netcdf
+h5py
 lightgbm
 sqlalchemy
 cdsapi>=0.7.7

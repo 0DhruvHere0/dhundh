@@ -73,17 +73,37 @@ def _client():
         raise RuntimeError("CDS credentials are missing; configure ~/.cdsapirc with the CDS API URL and personal access token")
     return cdsapi.Client()
 
-def validate_netcdf(path, required_variables= ()):
+def validate_netcdf(path, required_variables= (), required_pressure_levels= ()):
     path= Path(path)
     if not path.exists() or path.stat().st_size== 0:
         return False
     try:
-        with xr.open_dataset(path) as dataset:
-            if "time" not in dataset.coords or not dataset.sizes.get("time"):
+        with _open_netcdf(path) as dataset:
+            time_name= "time" if "time" in dataset.coords else "valid_time" if "valid_time" in dataset.coords else None
+            if time_name is None or not dataset.sizes.get(time_name):
                 return False
-            return set(required_variables).issubset(dataset.data_vars)
+            if not set(required_variables).issubset(dataset.data_vars):
+                return False
+            if required_pressure_levels:
+                level_name= "pressure_level" if "pressure_level" in dataset.coords else "level" if "level" in dataset.coords else None
+                if level_name is None or not set(required_pressure_levels).issubset(set(dataset[level_name].values.tolist())):
+                    return False
+            return True
     except Exception:
         return False
+
+def _open_netcdf(path):
+    try:
+        return xr.open_dataset(path, engine= "h5netcdf")
+    except (ImportError, ValueError):
+        return xr.open_dataset(path)
+
+def _with_time_coordinate(dataset):
+    if "time" in dataset.coords:
+        return dataset
+    if "valid_time" in dataset.coords:
+        return dataset.rename({"valid_time": "time"})
+    raise ValueError("ERA5 NetCDF has no time or valid_time coordinate")
 
 def _request_key(dataset, request, target):
     payload= json.dumps({"dataset": dataset, "request": request, "target": str(target)}, sort_keys= True, separators= (",", ":"))
@@ -108,9 +128,9 @@ def _write_manifest(path, manifest):
 def _manifest_key(dataset, request, target):
     return _request_key(dataset, request, target)
 
-def download_request(dataset, request, target, attempts= 1, client_factory= None, required_variables= (), manifest_path= DOWNLOAD_MANIFEST, request_id= None):
+def download_request(dataset, request, target, attempts= 1, client_factory= None, required_variables= (), manifest_path= DOWNLOAD_MANIFEST, request_id= None, required_pressure_levels= ()):
     target= Path(target)
-    if validate_netcdf(target, required_variables):
+    if validate_netcdf(target, required_variables, required_pressure_levels):
         return target
     manifest= _read_manifest(manifest_path)
     key= _manifest_key(dataset, request, target)
@@ -133,7 +153,7 @@ def download_request(dataset, request, target, attempts= 1, client_factory= None
         manifest[key]["request_id"]= remote_id
         manifest[key]["status"]= "running"
         _write_manifest(manifest_path, manifest)
-        if not validate_netcdf(target, required_variables):
+        if not validate_netcdf(target, required_variables, required_pressure_levels):
             raise RuntimeError(f"CDS returned an invalid NetCDF file for {dataset}")
         manifest[key]["status"]= "successful"
         _write_manifest(manifest_path, manifest)
@@ -162,7 +182,7 @@ def missing_cache_chunks(lat, lon, start, end, vars, cache_dir):
         missing_parts= []
         if not validate_netcdf(single_path, single_required):
             missing_parts.append(str(single_path))
-        if not validate_netcdf(pressure_path, ["t"]):
+        if not validate_netcdf(pressure_path, ["t"], [925, 850]):
             missing_parts.append(str(pressure_path))
         if missing_parts:
             missing.append({"start": chunk_start.isoformat(), "end": chunk_end.isoformat(), "files": missing_parts})
@@ -182,7 +202,7 @@ def download_cached(lat= None, lon= None, start= None, end= None, vars= None, ca
         single_request= build_request(lat, lon, chunk_start_text, chunk_end_text, [SINGLE_VARS[name] for name in single_names])
         pressure_request= build_request(lat, lon, chunk_start_text, chunk_end_text, ["temperature"], [925, 850])
         results.append(download_request(SINGLE_DATASET, single_request, single_path, client_factory= client_factory, required_variables=["u10" if name=="u" else "v10" if name=="v" else name for name in single_names], manifest_path=manifest_path))
-        results.append(download_request(PRESSURE_DATASET, pressure_request, pressure_path, client_factory= client_factory, required_variables=["t"], manifest_path=manifest_path))
+        results.append(download_request(PRESSURE_DATASET, pressure_request, pressure_path, client_factory= client_factory, required_variables=["t"], manifest_path=manifest_path, required_pressure_levels=[925, 850]))
     return results
 
 def _select_coordinate(dataset, lat, lon):
@@ -191,10 +211,10 @@ def _select_coordinate(dataset, lat, lon):
     return dataset.sel({latitude: lat, longitude: lon}, method= "nearest")
 
 def _netcdf_rows(single_path, pressure_path, lat, lon, start, end):
-    with xr.open_dataset(single_path) as single_file:
-        single= _select_coordinate(single_file, lat, lon).load()
-    with xr.open_dataset(pressure_path) as pressure_file:
-        pressure= _select_coordinate(pressure_file, lat, lon).load()
+    with _open_netcdf(single_path) as single_file:
+        single= _select_coordinate(_with_time_coordinate(single_file), lat, lon).load()
+    with _open_netcdf(pressure_path) as pressure_file:
+        pressure= _select_coordinate(_with_time_coordinate(pressure_file), lat, lon).load()
     level_name= "level" if "level" in pressure.coords else "pressure_level"
     pressure= pressure.sel({level_name: [925, 850]})
     frame= single.to_dataframe().reset_index()

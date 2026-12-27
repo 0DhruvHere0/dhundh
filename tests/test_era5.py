@@ -50,6 +50,29 @@ def test_validate_netcdf_rejects_invalid_and_accepts_required_variables(tmp_path
     assert source.validate_netcdf(valid_path, ["t2m"]) is True
     assert source.validate_netcdf(valid_path, ["d2m"]) is False
 
+def test_validate_netcdf_accepts_cds_valid_time_coordinate(tmp_path):
+    valid= xr.Dataset({"t2m": (("valid_time", "latitude", "longitude"), np.array([[[10.0]]]))}, coords= {"valid_time": pd.date_range("2020-01-01", periods= 1), "latitude": [28.5], "longitude": [77.0]})
+    path= tmp_path/"cds.nc"
+    valid.to_netcdf(path)
+    assert source.validate_netcdf(path, ["t2m"]) is True
+
+def test_validate_netcdf_rejects_missing_pressure_levels(tmp_path):
+    valid= xr.Dataset({"t": (("valid_time", "pressure_level", "latitude", "longitude"), np.ones((1, 1, 1, 1)))}, coords= {"valid_time": pd.date_range("2020-01-01", periods= 1), "pressure_level": [925], "latitude": [28.5], "longitude": [77.0]})
+    path= tmp_path/"pressure.nc"
+    valid.to_netcdf(path)
+    assert source.validate_netcdf(path, ["t"], [925, 850]) is False
+
+def test_netcdf_rows_accepts_cds_valid_time_coordinate(tmp_path):
+    times= pd.date_range("2020-01-01", periods= 1, freq= "h")
+    single= xr.Dataset({"t2m": (("valid_time", "latitude", "longitude"), np.array([[[10.0]]])), "d2m": (("valid_time", "latitude", "longitude"), np.array([[[8.0]]])), "u10": (("valid_time", "latitude", "longitude"), np.array([[[1.0]]])), "v10": (("valid_time", "latitude", "longitude"), np.array([[[2.0]]])), "blh": (("valid_time", "latitude", "longitude"), np.array([[[500.0]]])), "lcc": (("valid_time", "latitude", "longitude"), np.array([[[0.5]]]))}, coords= {"valid_time": times, "latitude": [28.5], "longitude": [77.0]})
+    pressure= xr.Dataset({"t": (("valid_time", "pressure_level", "latitude", "longitude"), np.array([[[[280.0]], [[270.0]]]]))}, coords= {"valid_time": times, "pressure_level": [925, 850], "latitude": [28.5], "longitude": [77.0]})
+    single_path= tmp_path/"single.nc"
+    pressure_path= tmp_path/"pressure.nc"
+    single.to_netcdf(single_path)
+    pressure.to_netcdf(pressure_path)
+    rows= source._netcdf_rows(single_path, pressure_path, 28.56667, 77.11667, "2020-01-01T00:00:00Z", "2020-01-01T01:00:00Z")
+    assert rows[0]["time"]== "2020-01-01T00:00:00Z"
+
 def test_fetch_hourly_missing_cache_never_downloads(tmp_path, monkeypatch):
     calls= []
     monkeypatch.setattr(source, "download_request", lambda *args, **kwargs: calls.append(args))

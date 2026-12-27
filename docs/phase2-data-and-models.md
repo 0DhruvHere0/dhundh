@@ -2,7 +2,9 @@
 
 ## Current status
 
-The code for M2-M5 is implemented and covered by unit tests. No ERA5 values, model artifacts or performance metrics are claimed by this document: the CDS credential is not available in this environment.
+The code for M2-M5 is implemented and covered by unit tests. No model artifacts or performance metrics are claimed by this document because the full historical ERA5 training dataset is not present.
+
+The original Single Levels request `0d1c2286-86cb-42f6-a085-32f32c6e84ef` and Pressure Levels request `d13d155a-122a-4428-b1be-a2b1accbec90` later completed successfully. Small NetCDF results were retrieved outside the repository and validated. These smoke tests do not constitute the historical training dataset; the full monthly cache remains to be downloaded explicitly.
 
 The measured METAR audit remains the source of label counts. See [`data-audit.md`](data-audit.md).
 
@@ -73,6 +75,14 @@ Model files are intentionally excluded from Git. A valid model directory contain
 ```
 
 Live inference rejects missing, incompatible or checksum-mismatched artifacts and leaves probabilities unavailable.
+
+To distribute approved models without committing them to Git, package the validated directory:
+
+```bash
+.venv/bin/python scripts/package_model_artifacts.py --models-dir models --output /tmp/dhundh-models.tar.gz
+```
+
+Upload the archive to a versioned GitHub Release and configure repository variables `DHUNDH_MODEL_ARTIFACT_URL` and `DHUNDH_MODEL_ARTIFACT_SHA256`. The live workflow fetches that exact URL, checks the archive digest, safely extracts only the four expected files, and validates the embedded metadata checksums before using the models.
 
 ## Verified locally
 

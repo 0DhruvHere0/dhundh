@@ -6,7 +6,8 @@ Historical and live fog forecasting for the VIDP station (India).
 
 - IMPLEMENTED: METAR audit, ERA5 cache/download safeguards, shared feature engineering, LightGBM training code, evaluation utilities, GFS input parsing, database layer, verification logic, and static dashboard.
 - TESTED: 101 automated tests, Python compilation, JavaScript syntax, snapshot validation, and a real VIDP Open-Meteo response.
-- BLOCKED: real model training and live probabilities because no validated ERA5 NetCDF files or training dataset are present locally, and no model artifacts are stored in Git.
+- PARTIALLY COMPLETED: the two original ERA5 smoke-test requests completed successfully and their NetCDF files were validated outside the repository. The full historical ERA5 cache and training dataset are still absent.
+- BLOCKED: real model training and live probabilities because no validated historical ERA5 dataset or model artifacts are present locally, and no model artifacts are stored in Git.
 - NOT OPERATIONAL: scheduled live inference and long-term verification. They require validated model artifacts, `DATABASE_URL`, and subsequent real observations.
 
 No production forecast probabilities or model performance metrics are claimed until the real ERA5-to-model pipeline has completed.
@@ -54,6 +55,14 @@ Validate model files, metadata, feature schema and checksums before inference:
 ```
 .venv/bin/python scripts/validate_model_artifacts.py --models-dir models
 ```
+
+Package validated models for a versioned GitHub Release:
+
+```
+.venv/bin/python scripts/package_model_artifacts.py --models-dir models --output /tmp/dhundh-models.tar.gz
+```
+
+Publish that archive as a release asset, then configure repository variables `DHUNDH_MODEL_ARTIFACT_URL` and `DHUNDH_MODEL_ARTIFACT_SHA256`. The live workflow downloads the exact URL, verifies the outer SHA-256 and the internal model checksums, and only then runs inference.
 
 Build the static dashboard snapshot (reads `data/processed/winter_reports.json`):
 

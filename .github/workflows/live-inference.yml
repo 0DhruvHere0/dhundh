@@ -15,6 +15,11 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+      - name: Fetch approved model artifacts
+        env:
+          DHUNDH_MODEL_ARTIFACT_URL: ${{ vars.DHUNDH_MODEL_ARTIFACT_URL }}
+          DHUNDH_MODEL_ARTIFACT_SHA256: ${{ vars.DHUNDH_MODEL_ARTIFACT_SHA256 }}
+        run: python scripts/fetch_model_artifacts.py --models-dir models
       - name: Validate model artifacts
         run: python scripts/validate_model_artifacts.py --models-dir models
       - name: Run live forecast
