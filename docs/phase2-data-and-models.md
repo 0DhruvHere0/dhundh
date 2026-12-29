@@ -40,6 +40,26 @@ The downloader resumes from validated monthly NetCDF files and records request s
 
 Dataset construction never contacts CDS. Missing or invalid periods are reported with the exact files that must be downloaded.
 
+The current raw dependency table is intentionally small:
+
+| Feature/input | ERA5 source | Units after extraction | Required |
+|---|---|---|---|
+| `t2m`, `d2m` | Single Levels: 2 m temperature/dew point | Celsius | Yes |
+| `u`, `v` | Single Levels: 10 m wind components | m/s | Yes |
+| `blh` | Single Levels: boundary-layer height | m | Yes |
+| `lcc` | Single Levels: low cloud cover | fraction 0–1 | Yes |
+| `t925`, `t850` | Pressure Levels: temperature at 925 and 850 hPa | Kelvin in ERA5; converted to °C by the extractor | Yes |
+
+The feature code derives relative humidity, dew-point depression, wind speed, inversion strength, backward 3-hour and 6-hour tendencies, and calendar cycles from those eight inputs. Total cloud cover, surface pressure, mean sea-level pressure, pressure-level humidity, pressure-level wind and geopotential are not used by the current feature schema and are not requested.
+
+The configured historical range is `2010-11-01T00:00:00Z` through `2024-03-01T00:00:00Z`, covering the 2010–11 through 2023–24 winter windows. Acquisition is limited to the 70 November–February winter months plus the March 1 endpoint for each configured winter; spring through autumn months are not requested. Raw requests use a small 0.5° × 0.5° bounding box around VIDP and nearest-grid extraction; the airport remains a proxy for the nearest ERA5 grid cell. ERA5 temperatures are stored in Kelvin and converted to Celsius before feature calculations.
+
+Report cache readiness without contacting CDS:
+
+```bash
+.venv/bin/python scripts/era5_status.py
+```
+
 ## M3 dataset rules
 
 Rows are limited to 00, 06, 12 and 18 UTC issue times. Features use issue-time weather and backward-looking 3-hour and 6-hour tendencies. Targets are the visibility-derived METAR labels at issue time plus 12, 24 or 36 hours. Unknown target labels are dropped for that horizon; missing weather inputs remain missing and are never converted into clear labels.

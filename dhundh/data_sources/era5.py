@@ -45,6 +45,29 @@ def month_chunks(start, end):
         else:
             current= current.replace(month= current.month+ 1)
 
+def required_month_chunks(start, end):
+    requested_start= parse_datetime(start)
+    requested_end= parse_datetime(end)
+    chunks= []
+    for winter_start, winter_end in config.WINTERS:
+        winter_start= parse_datetime(winter_start)
+        winter_end= parse_datetime(winter_end)
+        overlap_start= max(requested_start, winter_start)
+        overlap_end= min(requested_end, winter_end)
+        if overlap_start<= overlap_end:
+            chunks.extend(month_chunks(overlap_start, overlap_end))
+    if not chunks:
+        return list(month_chunks(start, end))
+    unique_chunks= {}
+    for chunk_start, chunk_end in chunks:
+        key= (chunk_start.year, chunk_start.month)
+        if key not in unique_chunks:
+            unique_chunks[key]= [chunk_start, chunk_end]
+        else:
+            unique_chunks[key][0]= min(unique_chunks[key][0], chunk_start)
+            unique_chunks[key][1]= max(unique_chunks[key][1], chunk_end)
+    return [tuple(unique_chunks[key]) for key in sorted(unique_chunks)]
+
 def request_dates(start, end):
     dates= pd.date_range(parse_datetime(start).date(), parse_datetime(end).date(), freq= "D")
     return sorted({date.strftime("%Y") for date in dates}), sorted({date.strftime("%m") for date in dates}), sorted({date.strftime("%d") for date in dates}), [f"{hour:02d}:00" for hour in range(24)]
@@ -168,7 +191,7 @@ def download_request(dataset, request, target, attempts= 1, client_factory= None
 
 def _cache_chunks(lat, lon, start, end, vars, cache_dir):
     chunks= []
-    for chunk_start, chunk_end in month_chunks(start, end):
+    for chunk_start, chunk_end in required_month_chunks(start, end):
         single_names= [name for name in vars if name in SINGLE_VARS]
         single_path= cache_path_for(lat, lon, chunk_start.strftime("%Y-%m"), chunk_end.strftime("%Y-%m"), single_names, cache_dir, "single")
         pressure_path= cache_path_for(lat, lon, chunk_start.strftime("%Y-%m"), chunk_end.strftime("%Y-%m"), ["t925", "t850"], cache_dir, "pressure")
@@ -212,8 +235,10 @@ def _select_coordinate(dataset, lat, lon):
 
 def _netcdf_rows(single_path, pressure_path, lat, lon, start, end):
     with _open_netcdf(single_path) as single_file:
+        single_units= {name: single_file[name].attrs.get("units", "") for name in single_file.data_vars}
         single= _select_coordinate(_with_time_coordinate(single_file), lat, lon).load()
     with _open_netcdf(pressure_path) as pressure_file:
+        pressure_units= pressure_file["t"].attrs.get("units", "")
         pressure= _select_coordinate(_with_time_coordinate(pressure_file), lat, lon).load()
     level_name= "level" if "level" in pressure.coords else "pressure_level"
     pressure= pressure.sel({level_name: [925, 850]})
@@ -228,9 +253,15 @@ def _netcdf_rows(single_path, pressure_path, lat, lon, start, end):
     for _, item in frame.iterrows():
         row= {"time": item["time"].strftime("%Y-%m-%dT%H:%M:%SZ"), "latitude": lat, "longitude": lon}
         for source_name, target_name in names.items():
-            row[target_name]= None if pd.isna(item.get(source_name)) else float(item[source_name])
+            value= None if pd.isna(item.get(source_name)) else float(item[source_name])
+            if value is not None and source_name in ("t2m", "d2m") and str(single_units.get(source_name, "")).lower() in {"k", "kelvin"}:
+                value-= 273.15
+            row[target_name]= value
         for name in ("t925", "t850"):
-            row[name]= None if pd.isna(item.get(name)) else float(item[name])
+            value= None if pd.isna(item.get(name)) else float(item[name])
+            if value is not None and str(pressure_units).lower() in {"k", "kelvin"}:
+                value-= 273.15
+            row[name]= value
         rows.append(row)
     return rows
 

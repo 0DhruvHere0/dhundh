@@ -26,6 +26,12 @@ def test_month_chunks_are_non_overlapping():
     assert chunks[1][0].day== 1
     assert chunks[1][1].day== 2
 
+def test_required_month_chunks_only_include_configured_winter_windows():
+    chunks= source.required_month_chunks(config.ERA5_START, config.ERA5_END)
+    assert len(chunks)== 70
+    assert all(chunk_start.month in {1, 2, 3, 11, 12} for chunk_start, _ in chunks)
+    assert not any(chunk_start.month in {4, 5, 6, 7, 8, 9, 10} for chunk_start, _ in chunks)
+
 def test_download_request_is_resumable(tmp_path, monkeypatch):
     calls= []
     class Client:
@@ -140,6 +146,23 @@ def test_netcdf_rows_selects_nearest_point_and_pressure_levels(tmp_path):
     assert rows[0]["t925"]== 280.0
     assert rows[0]["t850"]== 270.0
     assert rows[0]["latitude"]== 28.56667
+
+def test_netcdf_rows_converts_era5_kelvin_to_celsius(tmp_path):
+    times= pd.date_range("2020-01-01", periods= 1, freq= "h")
+    single= xr.Dataset({"t2m": (("time", "latitude", "longitude"), [[[283.15]]]), "d2m": (("time", "latitude", "longitude"), [[[278.15]]]), "u10": (("time", "latitude", "longitude"), [[[1.0]]]), "v10": (("time", "latitude", "longitude"), [[[2.0]]]), "blh": (("time", "latitude", "longitude"), [[[500.0]]]), "lcc": (("time", "latitude", "longitude"), [[[0.5]]])}, coords= {"time": times, "latitude": [28.5], "longitude": [77.0]})
+    single["t2m"].attrs["units"]= "K"
+    single["d2m"].attrs["units"]= "K"
+    pressure= xr.Dataset({"t": (("time", "level", "latitude", "longitude"), [[[[283.15]], [[273.15]]]])}, coords= {"time": times, "level": [925, 850], "latitude": [28.5], "longitude": [77.0]})
+    pressure["t"].attrs["units"]= "K"
+    single_path= tmp_path/"single.nc"
+    pressure_path= tmp_path/"pressure.nc"
+    single.to_netcdf(single_path)
+    pressure.to_netcdf(pressure_path)
+    rows= source._netcdf_rows(single_path, pressure_path, 28.56667, 77.11667, "2020-01-01T00:00:00Z", "2020-01-01T00:00:00Z")
+    assert rows[0]["t2m"]== 10.0
+    assert rows[0]["d2m"]== 5.0
+    assert rows[0]["t925"]== 10.0
+    assert rows[0]["t850"]== 0.0
 
 def test_processing_preserves_missing_values(monkeypatch):
     rows= [{"time": "2020-01-01T00:00:00Z", "t2m": "10", "d2m": "8", "u": "1", "v": "2", "blh": "500", "lcc": "0.5", "t925": "280", "t850": "270"}, {"time": "2020-01-01T01:00:00Z", "t2m": None}]

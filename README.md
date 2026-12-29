@@ -5,7 +5,7 @@ Historical and live fog forecasting for the VIDP station (India).
 ## Current status
 
 - IMPLEMENTED: METAR audit, ERA5 cache/download safeguards, shared feature engineering, LightGBM training code, evaluation utilities, GFS input parsing, database layer, verification logic, and static dashboard.
-- TESTED: 101 automated tests, Python compilation, JavaScript syntax, snapshot validation, and a real VIDP Open-Meteo response.
+- TESTED: 113 automated tests, Python compilation, JavaScript syntax, snapshot validation, and a real VIDP Open-Meteo response.
 - PARTIALLY COMPLETED: the two original ERA5 smoke-test requests completed successfully and their NetCDF files were validated outside the repository. The full historical ERA5 cache and training dataset are still absent.
 - BLOCKED: real model training and live probabilities because no validated historical ERA5 dataset or model artifacts are present locally, and no model artifacts are stored in Git.
 - NOT OPERATIONAL: scheduled live inference and long-term verification. They require validated model artifacts, `DATABASE_URL`, and subsequent real observations.
@@ -36,6 +36,12 @@ Download and validate missing ERA5 monthly files explicitly:
 
 ```
 .venv/bin/python scripts/download_era5.py --start 2010-11-01T00:00:00Z --end 2024-03-01T00:00:00Z
+```
+
+Check cache readiness without contacting CDS:
+
+```bash
+.venv/bin/python scripts/era5_status.py
 ```
 
 Build the training dataset from validated local ERA5 files. This command never contacts CDS:
