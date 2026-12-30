@@ -54,6 +54,10 @@ function snapshotIsStale(){
   const date=new Date(String(value).replace("Z","+00:00"));
   return Number.isNaN(date.getTime())||Date.now()-date.getTime()>STALE_AFTER_MS;
 }
+function forecastIsStale(record){
+  const issued=Date.parse(record?.issue_time||"");
+  return !Number.isFinite(issued)||Date.now()-issued>STALE_AFTER_MS||issued>Date.now();
+}
 function probabilityFor(location,horizon){
   const key=`${horizon}h`;
   const fog=isObject(location?.fog_probabilities)?location.fog_probabilities:{};
@@ -61,7 +65,7 @@ function probabilityFor(location,horizon){
   const records=live.filter(record=>Number(record?.horizon)===horizon&&asNumber(record?.probability)!==null);
   if (records.length){
     records.sort((a,b)=>String(b.issue_time||"").localeCompare(String(a.issue_time||"")));
-    return {value:asNumber(records[0].probability),source:"live",record:records[0]};
+    return {value:asNumber(records[0].probability),source:"live",record:records[0],stale:forecastIsStale(records[0])};
   }
   if (fog.available===true&&asNumber(fog[key])!==null){
     return {value:asNumber(fog[key]),source:"snapshot",record:null};
@@ -203,7 +207,7 @@ function renderSummary(){
   const weather=isObject(location?.current_weather)?location.current_weather:{};
   const model=isObject(location?.models)?location.models:{};
   const cards=[
-    ["FOG PROBABILITY",result.value===null?"No data":`${Math.round(result.value*100)}%`,`${state.selectedHorizon}h horizon · ${result.value===null?"awaiting model":result.source==="live"?"live record":"snapshot record"}`,result.value===null?"":"orange"],
+    ["FOG PROBABILITY",result.value===null?"No data":`${Math.round(result.value*100)}%`,`${state.selectedHorizon}h horizon · ${result.stale?"stale forecast":result.value===null?"awaiting model":result.source==="live"?"live record":"snapshot record"}`,result.value===null?"":"orange"],
     ["CURRENT WEATHER",weather.available===true?"Available":"Unavailable",weather.available===true?formatIST(weather.observed_at):"No live observation",weather.available===true?"green":""],
     ["MODEL STATUS",model.available===true?"Operational":"Not loaded",model.available===true?`Version ${model.version||"unversioned"}`:"Artifacts unavailable",model.available===true?"green":""],
     ["DATA FRESHNESS",snapshotIsStale()?"Stale":"Current",formatAge(state.snapshot?.generated_at),snapshotIsStale()?"":"green"],
@@ -349,7 +353,7 @@ function renderAlerts(){
   title.append(element("span",null,"Alerts & activity"),element("small",null,"LIVE"));
   host.append(title);
   const live=Array.isArray(location?.live)?location.live:[];
-  const alerts=live.filter(record=>asNumber(record?.probability)!==null&&asNumber(record.probability)>=.6);
+  const alerts=live.filter(record=>!forecastIsStale(record)&&asNumber(record?.probability)!==null&&asNumber(record.probability)>=.6);
   if (alerts.length){
     alerts.slice(0,3).forEach(record=>{
       const card=element("div","rail-card");

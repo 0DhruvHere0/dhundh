@@ -1,4 +1,12 @@
+import pytest
+
 from dhundh.evaluation import metrics
+
+def test_precision_recall_area_and_false_alarm_ratio():
+    assert metrics.pr_auc([1, 0, 1], [0.9, 0.8, 0.7])== pytest.approx(5/6)
+    assert metrics.pr_auc([1, 0], [0.5, 0.5])== 0.5
+    assert metrics.false_alarm_rate([1, 0, 1], [1, 1, 0])== 0.5
+    assert metrics.false_alarm_rate([0], [0]) is None
 from dhundh.evaluation import pipeline
 
 

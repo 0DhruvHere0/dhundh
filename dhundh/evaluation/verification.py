@@ -25,7 +25,8 @@ def prediction_label(record):
     probability= record.get("probability", None)
     if probability is None:
         return None
-    threshold= record.get("threshold", 0.5)
+    threshold= record.get("threshold")
+    threshold= 0.5 if threshold is None else threshold
     return 1 if probability>= threshold else 0
 
 
@@ -48,13 +49,10 @@ def events_match(predicted, observed):
 
 
 def baseline_label(record, observations):
-    target= record.get("target_time", None)
-    if not target:
+    issue= record.get("issue_time")
+    if not issue:
         return None
-    previous= previous_hour_key(target)
-    if previous is None:
-        return None
-    label= observations.get(previous, None)
+    label= observations.get(issue, None)
     if label is None:
         return None
     return 1 if label== "fog" else 0
@@ -105,7 +103,7 @@ def verify_predictions(predictions, observations):
     total= tp+ fp+ fn+ tn
     precision= tp/(tp+ fp) if (tp+ fp) else None
     recall= tp/(tp+ fn) if (tp+ fn) else None
-    far= fp/(fp+ fn) if (fp+ fn) else 0.0
+    far= fp/(tp+ fp) if (tp+ fp) else None
     baseline_total= baseline_tp+ baseline_fp+ baseline_fn+ baseline_tn
     baseline_precision= baseline_tp/(baseline_tp+ baseline_fp) if (baseline_tp+ baseline_fp) else None
     baseline_recall= baseline_tp/(baseline_tp+ baseline_fn) if (baseline_tp+ baseline_fn) else None

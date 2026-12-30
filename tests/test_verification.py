@@ -24,13 +24,13 @@ def test_verify_predictions_counts_and_events():
     assert report["event_recall"]== 1.0
 
 
-def test_baseline_uses_previous_hour():
+def test_baseline_uses_issue_time():
     observations= {
         "2024-01-01T00:00:00Z": "fog",
         "2024-01-01T01:00:00Z": "clear",
     }
     predictions= [
-        {"target_time": "2024-01-01T01:00:00Z", "probability": 0.2, "threshold": 0.5},
+        {"issue_time": "2024-01-01T00:00:00Z", "target_time": "2024-01-01T01:00:00Z", "probability": 0.2, "threshold": 0.5},
     ]
     report= verification.verify_predictions(predictions, observations)
     assert report["baseline"]["tp"]== 0
@@ -45,7 +45,7 @@ def test_baseline_false_positive_and_false_negative_are_not_swapped():
         "2024-01-01T01:00:00Z":"fog",
     }
     predictions=[
-        {"target_time":"2024-01-01T01:00:00Z","probability":0.2,"threshold":0.5},
+        {"issue_time":"2024-01-01T00:00:00Z","target_time":"2024-01-01T01:00:00Z","probability":0.2,"threshold":0.5},
     ]
     report= verification.verify_predictions(predictions,observations)
     assert report["baseline"]["fn"]== 1

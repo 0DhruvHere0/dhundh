@@ -29,7 +29,11 @@ def get_engine(url=None):
             url= os.environ.get("NEON_DATABASE_URL")
         if not url:
             raise RuntimeError("database url not configured (set DATABASE_URL or NEON_DATABASE_URL)")
-    return create_engine(url)
+    if url.startswith("postgres://"):
+        url= "postgresql+psycopg://" + url[len("postgres://"):]
+    elif url.startswith("postgresql://"):
+        url= "postgresql+psycopg://" + url[len("postgresql://"):]
+    return create_engine(url, pool_pre_ping= True, hide_parameters= True)
 
 
 def init_db(engine=None):

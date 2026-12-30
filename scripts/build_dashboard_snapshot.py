@@ -47,9 +47,9 @@ def load_live_predictions():
     engine= db.get_engine(database_url)
     records= {}
     with engine.connect() as connection:
-        query= select(db.Station.name, db.Prediction.issue_time, db.Prediction.target_time, db.Prediction.horizon, db.Prediction.probability, db.Prediction.model_version).join(db.Station, db.Station.id==db.Prediction.station_id).order_by(db.Prediction.issue_time)
+        query= select(db.Station.name, db.Prediction.issue_time, db.Prediction.target_time, db.Prediction.horizon, db.Prediction.probability, db.Prediction.model_version, db.Prediction.threshold).join(db.Station, db.Station.id==db.Prediction.station_id).order_by(db.Prediction.issue_time)
         for row in connection.execute(query):
-            records.setdefault(row.name, []).append({"location": row.name, "issue_time": iso_timestamp(row.issue_time), "target_time": iso_timestamp(row.target_time), "horizon": row.horizon, "model_version": row.model_version, "probability": row.probability, "model_available": row.probability is not None, "data_available": True})
+            records.setdefault(row.name, []).append({"location": row.name, "issue_time": iso_timestamp(row.issue_time), "target_time": iso_timestamp(row.target_time), "horizon": row.horizon, "model_version": row.model_version, "probability": row.probability, "threshold": row.threshold, "model_available": row.probability is not None, "data_available": True})
     return records
 
 

@@ -38,11 +38,11 @@ def main():
         print("verification: no due predictions")
         return
     predictions= [row[0] for row in rows]
-    start= min(utc(prediction.target_time) for prediction in predictions).strftime("%Y-%m-%dT%H:00:00Z")
+    start= min(utc(prediction.issue_time) for prediction in predictions).strftime("%Y-%m-%dT%H:00:00Z")
     end=(max(utc(prediction.target_time) for prediction in predictions)+timedelta(hours=1)).strftime("%Y-%m-%dT%H:00:00Z")
     hourly= observations.load_hourly(start, end, station=config.STATION, network=config.NETWORK)
     observations_by_hour= {key: classify(value) for key, value in hourly.items()}
-    prediction_records= [{"prediction_id": prediction.id, "target_time": timestamp(prediction.target_time), "probability": prediction.probability, "threshold": prediction.threshold} for prediction in predictions]
+    prediction_records= [{"prediction_id": prediction.id, "issue_time": timestamp(prediction.issue_time), "target_time": timestamp(prediction.target_time), "probability": prediction.probability, "threshold": prediction.threshold} for prediction in predictions]
     report= verify_predictions(prediction_records, observations_by_hour)
     for prediction, record in zip(predictions, prediction_records):
         actual= observations_by_hour.get(record["target_time"])

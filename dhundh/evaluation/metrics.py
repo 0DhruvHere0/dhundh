@@ -25,33 +25,27 @@ def recall(y_true, y_pred=None, y_proba=None):
 def false_alarm_rate(y_true, y_pred=None, y_proba=None):
     pairs= _pairs(y_true, y_pred, y_proba)
     fp= sum(1 for a, b in pairs if a== 0 and b== 1)
-    fn= sum(1 for a, b in pairs if a== 1 and b== 0)
-    if fp+ fn== 0:
-        return 0.0
-    return fp/(fp+ fn)
+    tp= sum(1 for a, b in pairs if a== 1 and b== 1)
+    return fp/(tp+ fp) if tp+ fp else None
 
 
 def pr_auc(y_true, y_proba):
-    n= len(y_true)
-    if n< 2:
+    positives= sum(bool(value) for value in y_true)
+    if not positives or positives==len(y_true):
         return None
-    order= sorted(range(n), key=lambda i: y_proba[i])
-    ranks= [0.0]* n
-    i= 0
-    while i<n:
-        j= i
-        while j+ 1<n and y_proba[order[j+ 1]]== y_proba[order[i]]:
-            j+= 1
-        average= (i+ j)/ 2 + 1
-        for k in range(i, j+ 1):
-            ranks[order[k]]= average
-        i= j+ 1
-    n_pos= sum(1 for a in y_true if bool(a))
-    n_neg= n- n_pos
-    if n_pos== 0 or n_neg== 0:
-        return None
-    sum_pos= sum(ranks[i] for i in range(n) if bool(y_true[i]))
-    return (sum_pos- n_pos*(n_pos+ 1)/ 2)/(n_pos* n_neg)
+    pairs= sorted(zip(y_proba, y_true), key=lambda pair: pair[0], reverse= True)
+    true_positive= 0
+    seen= 0
+    score= 0.0
+    while seen<len(pairs):
+        end= seen+ 1
+        while end<len(pairs) and pairs[end][0]==pairs[seen][0]:
+            end+= 1
+        added= sum(bool(label) for _, label in pairs[seen:end])
+        true_positive+= added
+        score+= added/positives * true_positive/end
+        seen= end
+    return score
 
 
 def brier_score(y_true, y_proba):

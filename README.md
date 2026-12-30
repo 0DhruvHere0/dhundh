@@ -20,6 +20,48 @@ No production forecast probabilities or model performance metrics are claimed un
 
 ## Usage
 
+### Local application
+
+Create the environment and install dependencies from the repository root.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+export DATABASE_URL="sqlite:///data/processed/dhundh-local.db"
+.venv/bin/python scripts/init_db.py
+.venv/bin/python scripts/serve_local.py
+```
+
+Open http://127.0.0.1:8000. The local server serves the dashboard and generates
+the JSON response from the snapshot builder at `/api/snapshot` and
+`/snapshot.json`. Refresh reads the configured database again. The static
+Cloudflare deployment continues to use a prebuilt `snapshot.json`.
+The local server binds to loopback and is intended for development.
+
+SQLite is a convenient local database. For PostgreSQL or Neon, set
+`DATABASE_URL` to the connection string in your environment and run
+`scripts/init_db.py` against that database. Keep connection strings out of
+Git. The Python driver supports `postgresql://` and `postgresql+psycopg://`.
+Schema initialization creates missing tables and includes the existing
+forecast-input source column update. Production schema changes need review
+before running against an existing database.
+
+The data flow is GFS inputs → shared features → validated model artifacts →
+prediction records in the database → snapshot builder → dashboard. Without
+trained artifacts, inference cannot produce forecasts. Local startup and
+historical summaries can be used before training finishes.
+
+```bash
+.venv/bin/python -m pytest -q
+.venv/bin/python scripts/build_dashboard_snapshot.py
+.venv/bin/python scripts/validate_dashboard_snapshot.py
+```
+
+The snapshot build command writes the static file. Once genuine models have
+been trained and validated, use `scripts/run_live_forecast.py` with the same
+database configuration and model directory. The local API reads persisted
+predictions. It does not run inference on page requests.
+
 Run the existing METAR/ASOS audit pipeline:
 
 ```

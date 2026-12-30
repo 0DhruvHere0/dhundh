@@ -9,3 +9,4 @@ h5py
 lightgbm
 sqlalchemy
 cdsapi>=0.7.7
+psycopg[binary]>=3.2
