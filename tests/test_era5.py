@@ -68,6 +68,15 @@ def test_validate_netcdf_rejects_missing_pressure_levels(tmp_path):
     valid.to_netcdf(path)
     assert source.validate_netcdf(path, ["t"], [925, 850]) is False
 
+def test_validate_netcdf_rejects_incomplete_or_duplicate_hours(tmp_path):
+    path= tmp_path/"hours.nc"
+    dataset= xr.Dataset({"t2m": ("time", [280.0, 281.0])}, coords= {"time": pd.to_datetime(["2020-01-01T00:00:00", "2020-01-01T02:00:00"])})
+    dataset.to_netcdf(path)
+    assert not source.validate_netcdf(path, ["t2m"], start= "2020-01-01T00:00:00Z", end= "2020-01-01T02:00:00Z")
+    dataset= dataset.assign_coords(time= pd.to_datetime(["2020-01-01T00:00:00", "2020-01-01T00:00:00"]))
+    dataset.to_netcdf(path)
+    assert not source.validate_netcdf(path, ["t2m"], start= "2020-01-01T00:00:00Z", end= "2020-01-01T00:00:00Z")
+
 def test_netcdf_rows_accepts_cds_valid_time_coordinate(tmp_path):
     times= pd.date_range("2020-01-01", periods= 1, freq= "h")
     single= xr.Dataset({"t2m": (("valid_time", "latitude", "longitude"), np.array([[[10.0]]])), "d2m": (("valid_time", "latitude", "longitude"), np.array([[[8.0]]])), "u10": (("valid_time", "latitude", "longitude"), np.array([[[1.0]]])), "v10": (("valid_time", "latitude", "longitude"), np.array([[[2.0]]])), "blh": (("valid_time", "latitude", "longitude"), np.array([[[500.0]]])), "lcc": (("valid_time", "latitude", "longitude"), np.array([[[0.5]]]))}, coords= {"valid_time": times, "latitude": [28.5], "longitude": [77.0]})
@@ -119,10 +128,10 @@ def test_download_cached_validates_mocked_files(tmp_path):
     class Client:
         def retrieve(self, dataset, request, target):
             if dataset== source.SINGLE_DATASET:
-                variables= {name: (("time", "latitude", "longitude"), np.ones((1, 1, 1))) for name in ("t2m", "d2m", "u10", "v10", "blh", "lcc")}
+                variables= {name: (("time", "latitude", "longitude"), np.ones((2, 1, 1))) for name in ("t2m", "d2m", "u10", "v10", "blh", "lcc")}
             else:
-                variables= {"t": (("time", "level", "latitude", "longitude"), np.ones((1, 2, 1, 1)))}
-            coords= {"time": pd.date_range("2020-01-01", periods= 1), "latitude": [28.5], "longitude": [77.0]}
+                variables= {"t": (("time", "level", "latitude", "longitude"), np.ones((2, 2, 1, 1)))}
+            coords= {"time": pd.date_range("2020-01-01", periods= 2, freq= "h"), "latitude": [28.5], "longitude": [77.0]}
             if dataset== source.PRESSURE_DATASET:
                 coords["level"]= [925, 850]
             xr.Dataset(variables, coords= coords).to_netcdf(target)

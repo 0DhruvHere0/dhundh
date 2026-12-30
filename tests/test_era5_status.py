@@ -27,7 +27,7 @@ def test_status_counts_valid_single_and_pressure_files(tmp_path):
         "lcc": (("valid_time", "latitude", "longitude"), [[[1.0]]]),
     }, coords={"valid_time": ["2020-01-01"], "latitude": [28.5], "longitude": [77.0]}).to_netcdf(single)
     xr.Dataset({"t": (("valid_time", "pressure_level", "latitude", "longitude"), [[[[1.0]], [[1.0]]]])}, coords={"valid_time": ["2020-01-01"], "pressure_level": [925, 850], "latitude": [28.5], "longitude": [77.0]}).to_netcdf(pressure)
-    report= status("2020-01-01T00:00:00Z", "2020-01-01T01:00:00Z", tmp_path, tmp_path/"missing.json")
+    report= status("2020-01-01T00:00:00Z", "2020-01-01T00:00:00Z", tmp_path, tmp_path/"missing.json")
     assert report["validated_single_months"]== 1
     assert report["validated_pressure_months"]== 1
     assert report["fully_validated_months"]== 1
