@@ -46,6 +46,12 @@ def test_isotonic_calibrator_can_be_applied_to_new_probability():
     calibrator= calibration.fit_isotonic([0, 0, 1, 1], [0.1, 0.2, 0.8, 0.9])
     assert calibration.apply_isotonic(calibrator, 0.85)== 1.0
 
+def test_isotonic_pools_labels_and_tied_probabilities():
+    calibrator= calibration.fit_isotonic([1, 0, 0, 1], [0.1, 0.1, 0.2, 0.9])
+    assert calibration.apply_isotonic(calibrator, 0.1)== 1/3
+    assert calibration.apply_isotonic(calibrator, 0.2)== 1/3
+    assert calibration.apply_isotonic(calibrator, 0.9)== 1.0
+
 
 def test_select_threshold():
     y_true= [0, 0, 1, 1]

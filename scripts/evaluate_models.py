@@ -78,13 +78,14 @@ def evaluate_dataset(dataset_path= "data/processed/training_dataset.parquet", mo
         if not model_path.exists():
             raise FileNotFoundError(f"model artifact not found: {model_path}")
         booster= registry.load_model(model_path)
-        probabilities= [float(value) for value in booster.predict([lgbm.row_vector(row) for row in test.to_dict("records")])]
+        raw_probabilities= [float(value) for value in booster.predict([lgbm.row_vector(row) for row in test.to_dict("records")])]
+        probabilities= raw_probabilities
         model_metadata= metadata.get("models", {}).get(str(horizon), {})
         calibrator= model_metadata.get("calibrator")
         if calibrator:
             probabilities= [apply_isotonic(calibrator, value) for value in probabilities]
         threshold= model_metadata.get("threshold") or 0.5
-        reports[str(horizon)]= {"n_test": len(test), "fog_test": int(test["label"].sum()), "model": _report(test, probabilities, threshold), "baselines": baselines}
+        reports[str(horizon)]= {"n_test": len(test), "fog_test": int(test["label"].sum()), "model": _report(test, probabilities, threshold), "raw_brier": metrics.brier_score(test["label"].tolist(), raw_probabilities), "raw_reliability": metrics.reliability(test["label"].tolist(), raw_probabilities), "baselines": baselines}
     output= Path(output_path)
     output.parent.mkdir(parents= True, exist_ok= True)
     output.write_text(json.dumps(reports, indent= 2))

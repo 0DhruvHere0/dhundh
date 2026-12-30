@@ -51,12 +51,13 @@ def train_dataset(path= "data/processed/training_dataset.parquet", output_dir= "
         raise FileNotFoundError(f"training dataset not found: {path}; run scripts/build_training_dataset.py first")
     frame= pd.read_parquet(path)
     metadata= {}
+    provenance= {"dataset": str(path), "dataset_sha256": registry.file_checksum(path)}
     for horizon in horizons:
         target= f"target_{horizon}h"
         subset= frame[frame[target].notna()].copy()
         subset["label"]= (subset[target]< 1000.0).astype("int64")
-        metadata[str(horizon)]= train_horizon(subset, horizon, output_dir, {"dataset": path})
-    registry.save_metadata(metadata, Path(output_dir)/ "metadata.json", {"dataset": str(path), "horizons": list(horizons)})
+        metadata[str(horizon)]= train_horizon(subset, horizon, output_dir, provenance)
+    registry.save_metadata(metadata, Path(output_dir)/ "metadata.json", {**provenance, "horizons": list(horizons)})
     return metadata
 
 if __name__== "__main__":

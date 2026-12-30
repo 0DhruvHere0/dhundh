@@ -1,9 +1,11 @@
 from pathlib import Path
+from datetime import datetime, timezone
 
 import pandas as pd
 
 from dhundh.models import lgbm
 from dhundh.models import registry
+from dhundh.evaluation import metrics
 from dhundh.models.calibration import fit_isotonic
 from dhundh.models.calibration import isotonic_calibration
 from dhundh.models.calibration import select_threshold
@@ -38,9 +40,12 @@ def train_horizon(frame, horizon, output_dir= "models", provenance= None):
     booster= lgbm.train_classifier(_vectors(train), train["label"].tolist(), X_val= _vectors(validation), y_val= validation["label"].tolist())
     validation_probability= [float(value) for value in booster.predict(_vectors(validation))]
     calibrator, threshold, calibrated= _calibration(validation["label"].tolist(), validation_probability)
+    validation_labels= validation["label"].tolist()
+    adjusted= isotonic_calibration(validation_labels, validation_probability) if calibrated else validation_probability
     output= Path(output_dir)
     registry.save_model(booster, output/ f"model_h{horizon}.txt")
-    metadata= {"horizon": horizon, "calibrated": calibrated, "calibrator": calibrator, "threshold": threshold, "train_rows": len(train), "validation_rows": len(validation), "test_rows": len(test), "train_winter_end": 2021, "validation_winter": 2022, "test_winter": 2023, "provenance": provenance or {}}
+    metadata= {"horizon": horizon, "calibrated": calibrated, "calibrator": calibrator, "threshold": threshold, "train_rows": len(train), "validation_rows": len(validation), "test_rows": len(test), "train_winter_end": 2021, "validation_winter": 2022, "test_winter": 2023, "train_period": [str(train["time"].min()), str(train["time"].max())], "validation_period": [str(validation["time"].min()), str(validation["time"].max())], "trained_at": datetime.now(timezone.utc).isoformat(), "training_parameters": dict(lgbm.TRAINING_DEFAULTS), "provenance": provenance or {}}
+    metadata["validation_calibration"]= {"raw_brier": metrics.brier_score(validation_labels, validation_probability), "calibrated_brier": metrics.brier_score(validation_labels, adjusted), "raw_reliability": metrics.reliability(validation_labels, validation_probability), "calibrated_reliability": metrics.reliability(validation_labels, adjusted), "note": "Calibration fitted and assessed on validation data"}
     return metadata
 
 def train_all(frame, horizons= (12, 24, 36), output_dir= "models", provenance= None):

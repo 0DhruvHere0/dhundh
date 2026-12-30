@@ -4,6 +4,7 @@ try:
 except Exception:
     lgb= None
 
+TRAINING_DEFAULTS= {"n_estimators": 300, "learning_rate": 0.05, "num_leaves": 15, "early_stopping_rounds": 30, "seed": 42, "class_weight": "scale_pos_weight=negative/positive"}
 
 def feature_names():
     names= ["t2m", "d2m", "u", "v", "blh", "lcc", "t925", "t850", "dew_point_depression", "relative_humidity", "wind_speed", "boundary_layer_height", "low_cloud_cover", "inversion_strength", "pressure_diff"]
@@ -44,7 +45,7 @@ def train_classifier(X, y, X_val=None, y_val=None, n_estimators= 300, learning_r
         raise RuntimeError("lightgbm is not available")
     X= np.asarray(X, dtype= "float64")
     y= np.asarray(y)
-    params= {"objective": "binary", "learning_rate": learning_rate, "num_leaves": num_leaves, "seed": 42, "verbosity": -1}
+    params= {"objective": "binary", "learning_rate": learning_rate, "num_leaves": num_leaves, "seed": TRAINING_DEFAULTS["seed"], "verbosity": -1}
     if len(np.unique(y))== 2:
         positive= int(np.sum(y== 1))
         negative= int(np.sum(y== 0))

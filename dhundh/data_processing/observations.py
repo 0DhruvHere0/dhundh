@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from dhundh import config
 from dhundh.data_sources import iem_asos
 from dhundh.data_processing import metar
@@ -23,6 +25,21 @@ def load_hourly(start, end, **kwargs):
     rows= load_rows(start, end, **kwargs)
     series= metar.hourly_resample(rows)
     return { h["time"]: h["visibility_m"] for h in series }
+
+def load_cached_winters(start, end, cache_dir= None):
+    cache_dir= config.RAW_DIR if cache_dir is None else cache_dir
+    combined= {}
+    for winter_start, winter_end in config.WINTERS:
+        if winter_end<start or winter_start>end:
+            continue
+        path= iem_asos.cache_path_for(config.STATION, winter_start, winter_end, config.DATA_COLUMNS, cache_dir)
+        if not Path(path).is_file():
+            raise FileNotFoundError(f"Cached METAR winter missing: {path}; run the METAR audit first")
+        rows= iem_asos.parse_rows(Path(path).read_text())
+        for hour in metar.hourly_resample(rows):
+            if start<=hour["time"]<=end:
+                combined[hour["time"]]= hour["visibility_m"]
+    return combined
 
 
 def count_zero_visibility(rows):

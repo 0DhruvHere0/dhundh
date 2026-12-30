@@ -67,7 +67,7 @@ def reliability(y_true, y_proba):
     for i in range(len(edges)- 1):
         lo= edges[i]
         hi= edges[i+ 1]
-        idxs= [k for k in range(len(pairs)) if lo<= pairs[k][0]< hi]
+        idxs= [k for k in range(len(pairs)) if lo<= pairs[k][0]< hi or (hi==1.0 and pairs[k][0]==1.0)]
         if not idxs:
             continue
         observed= sum(1 for k in idxs if bool(pairs[k][1]))/ len(idxs)

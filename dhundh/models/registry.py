@@ -38,7 +38,8 @@ def save_metadata(models, path, provenance= None):
         model_path= path.parent/ f"model_h{horizon}.txt"
         if model_path.exists():
             checksums[str(horizon)]= file_checksum(model_path)
-    payload= {"version": MODEL_VERSION, "feature_schema_version": FEATURE_SCHEMA_VERSION, "feature_names": lgbm.feature_names(), "supported_horizons": sorted(int(horizon) for horizon in models), "model_checksums": checksums, "provenance": provenance or {}, "models": models}
+    identity= hashlib.sha256(json.dumps({"checksums": checksums, "models": models}, sort_keys= True).encode()).hexdigest()[:12]
+    payload= {"version": f"{MODEL_VERSION}-{identity}", "feature_schema_version": FEATURE_SCHEMA_VERSION, "feature_names": lgbm.feature_names(), "supported_horizons": sorted(int(horizon) for horizon in models), "model_checksums": checksums, "provenance": provenance or {}, "models": models}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent= 1))
     return payload

@@ -1,16 +1,23 @@
+from bisect import bisect_left
+
+
 def fit_isotonic(y_true, y_proba):
-    n= len(y_proba)
-    order= sorted(range(n), key=lambda i: y_proba[i])
-    x= [y_proba[i] for i in order]
-    y= [1.0 if bool(y_true[i]) else 0.0 for i in order]
+    if len(y_true)!=len(y_proba):
+        raise ValueError("labels and probabilities must have equal lengths")
+    groups= {}
+    for label, probability in zip(y_true, y_proba):
+        if not 0<= probability<= 1 or label not in (0, 1):
+            raise ValueError("expected binary labels and probabilities between 0 and 1")
+        total, count= groups.get(probability, (0.0, 0))
+        groups[probability]= (total+ float(label), count+ 1)
     blocks= []
-    for i in range(n):
-        blocks.append([i, x[i], y[i], 1])
-        while len(blocks)>= 2 and (blocks[-2][1]+blocks[-2][2])/blocks[-2][3] > (blocks[-1][1]+blocks[-1][2])/blocks[-1][3]:
+    for probability, (total, count) in sorted(groups.items()):
+        blocks.append([probability, total, count])
+        while len(blocks)>= 2 and blocks[-2][1]/blocks[-2][2]>blocks[-1][1]/blocks[-1][2]:
             a= blocks.pop()
             b= blocks.pop()
-            blocks.append([b[0], b[1]+a[1], b[2]+a[2], b[3]+a[3]])
-    return {"breakpoints": [x[start+count-1] for start, sum_x, sum_y, count in blocks], "values": [sum_y/count for start, sum_x, sum_y, count in blocks]}
+            blocks.append([a[0], b[1]+ a[1], b[2]+ a[2]])
+    return {"breakpoints": [edge for edge, _, _ in blocks], "values": [total/count for _, total, count in blocks]}
 
 
 def apply_isotonic(calibrator, probability):
@@ -20,12 +27,7 @@ def apply_isotonic(calibrator, probability):
     values= calibrator.get("values", [])
     if not breakpoints or not values:
         return None
-    index= 0
-    for position, breakpoint in enumerate(breakpoints):
-        if probability>= breakpoint:
-            index= position
-        else:
-            break
+    index= bisect_left(breakpoints, probability)
     return float(values[min(index, len(values)-1)])
 
 

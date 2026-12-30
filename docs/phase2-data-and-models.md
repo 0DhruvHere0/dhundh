@@ -60,6 +60,20 @@ Report cache readiness without contacting CDS:
 .venv/bin/python scripts/era5_status.py
 ```
 
+For a deeper local audit, run `.venv/bin/python scripts/audit_era5_cache.py`.
+It records file checksums, units, missing-value counts, grid coordinates and
+paired timestamp alignment in `data/raw/era5_validation.json`. The download
+manifest remains owned by the downloader. Dataset construction requires this
+audit to pass and reads the existing winter METAR CSV files locally.
+The builder writes a dataset summary beside the Parquet file as
+`training_dataset.report.json`.
+
+PR-AUC is reported as average precision over distinct score thresholds.
+False-alarm ratio is false positives divided by all positive predictions.
+Calibration is fitted on the validation winter only. ERA5 is retrospective
+reanalysis, so its issue-time features may be more accurate than operational
+GFS inputs. Evaluate that distribution difference before relying on forecasts.
+
 ## M3 dataset rules
 
 Rows are limited to 00, 06, 12 and 18 UTC issue times. Features use issue-time weather and backward-looking 3-hour and 6-hour tendencies. Targets are the visibility-derived METAR labels at issue time plus 12, 24 or 36 hours. Unknown target labels are dropped for that horizon; missing weather inputs remain missing and are never converted into clear labels.
