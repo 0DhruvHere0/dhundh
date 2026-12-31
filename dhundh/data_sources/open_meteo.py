@@ -4,7 +4,7 @@ import time
 
 import requests
 
-BASE_URL= "https://api.open-meteo.com/v1/forecast"
+BASE_URL= "https://api.open-meteo.com/v1/gfs"
 _last_request= time.time()
 FEATURE_VARIABLES= {
     "temperature_2m": "t2m",
@@ -14,6 +14,7 @@ FEATURE_VARIABLES= {
     "temperature_925hPa": "t925",
     "temperature_850hPa": "t850",
 }
+EXPECTED_UNITS= {"temperature_2m": "°C", "dew_point_2m": "°C", "wind_speed_10m": "m/s", "wind_direction_10m": "°", "boundary_layer_height": "m", "cloud_cover_low": "%", "temperature_925hPa": "°C", "temperature_850hPa": "°C"}
 
 
 def throttle():
@@ -49,7 +50,8 @@ def to_float(value):
     if value is None:
         return None
     try:
-        return float(value)
+        number= float(value)
+        return number if math.isfinite(number) else None
     except (TypeError, ValueError):
         return None
 
@@ -84,6 +86,12 @@ def fetch_hourly(lat=None, lon=None, start=None, end=None, vars=None, cache_dir=
         vars= config.OPEN_METEO_VARS
     url= build_query(lat, lon, start, end, vars)
     payload= fetch_json(url)
+    units= payload.get("hourly_units", {})
+    if payload.get("utc_offset_seconds", 0)!=0:
+        raise ValueError("GFS response must use UTC")
+    for variable in vars:
+        if variable not in EXPECTED_UNITS or units.get(variable)!=EXPECTED_UNITS[variable]:
+            raise ValueError(f"Unexpected GFS unit for {variable}")
     rows= []
     times= payload.get("hourly", {}).get("time", [])
     series= payload.get("hourly", {})
@@ -91,7 +99,7 @@ def fetch_hourly(lat=None, lon=None, start=None, end=None, vars=None, cache_dir=
         moment= parse_time(key)
         if not moment:
             continue
-        row= {"time": moment}
+        row= {"time": moment, "grid_latitude": payload.get("latitude"), "grid_longitude": payload.get("longitude")}
         for var in vars:
             if var in ("wind_speed_10m", "wind_direction_10m"):
                 continue

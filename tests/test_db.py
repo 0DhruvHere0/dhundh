@@ -68,3 +68,14 @@ def test_get_engine_requires_url(monkeypatch):
     monkeypatch.delenv("NEON_DATABASE_URL", raising= False)
     with pytest.raises(RuntimeError):
         db.get_engine()
+
+def test_issued_prediction_retains_provenance_and_rejects_missing_probability(engine):
+    station= db.add_station("VIDP")
+    issue= dt.datetime(2024, 1, 1)
+    target= issue+dt.timedelta(hours=12)
+    with pytest.raises(ValueError):
+        db.add_prediction(station, issue, target, 12, None, 0.5, "test-only")
+    prediction= db.add_prediction(station, issue, target, 12, 0.7, 0.5, "test-only", {"source": "fixture"})
+    assert prediction.status=="issued"
+    assert prediction.created_at is not None
+    assert prediction.input_metadata=={"source": "fixture"}

@@ -1,4 +1,6 @@
 import datetime as dt
+import math
+from pathlib import Path
 
 from dhundh import config
 from dhundh.data_processing import features
@@ -19,7 +21,8 @@ def parse_now(now):
 
 def issue_times(now=None, step_hours= 6, count= 4):
     now= parse_now(now or now_utc())
-    current= now.replace(minute= 0, second= 0, microsecond= 0)
+    now= now.astimezone(dt.timezone.utc) if now.tzinfo else now.replace(tzinfo=dt.timezone.utc)
+    current= now.replace(hour=now.hour//step_hours*step_hours, minute= 0, second= 0, microsecond= 0)
     times= []
     for _ in range(count):
         times.append(current.strftime("%Y-%m-%dT%H:00:00Z"))
@@ -46,23 +49,10 @@ def frame_from_rows(rows, upto=None):
 
 
 def load_model_for(models_dir, horizon):
-    path= models_dir / f"model_h{horizon}.txt"
-    if not path.exists():
-        return None, None
-    metadata= registry.load_metadata(models_dir/ "metadata.json")
-    if metadata.get("feature_names")!= lgbm.feature_names():
-        return None, None
-    model_metadata= metadata.get("models", {}).get(str(horizon), metadata.get("models", {}).get(horizon))
-    if not model_metadata:
-        return None, None
-    expected_checksum= metadata.get("model_checksums", {}).get(str(horizon))
-    if not expected_checksum or registry.file_checksum(path)!= expected_checksum:
-        return None, None
     try:
-        booster= registry.load_model(path)
+        return registry.load_validated_horizon(models_dir, horizon)
     except Exception:
         return None, None
-    return booster, metadata.get("version", "lightgbm")
 
 
 def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "models", fetcher=None, model_loader=None):
@@ -73,8 +63,8 @@ def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "mode
         locations= config.LIVE_LOCATIONS
     if horizons is None:
         horizons= config.LIVE_HORIZONS
-    times= issue_times(now, count= 4)
-    min_time= times[0]
+    times= issue_times(now, count= 1)
+    min_time= (dt.datetime.strptime(times[0], "%Y-%m-%dT%H:%M:%SZ")-dt.timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
     max_time= times[-1]
     records= []
     seen= set()
@@ -94,7 +84,7 @@ def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "mode
             upto= frame_from_rows(rows, upto= issue)
             feature_rows= features.build_feature_frame(upto)
             row= next((item for item in feature_rows if item["time"]== issue),None)
-            data_available= bool(row is not None and all(row.get(var) is not None for var in lgbm.feature_names()))
+            data_available= bool(row is not None and all(isinstance(row.get(var), (float, int)) and math.isfinite(row[var]) for var in lgbm.feature_names()))
             for horizon in horizons:
                 target= features.shift_hour_key(issue, horizon)
                 if target is None:
@@ -117,6 +107,8 @@ def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "mode
                     "input_source": "open-meteo-gfs",
                     "input_latitude": lat,
                     "input_longitude": lon,
+                    "grid_latitude": next((r.get("grid_latitude") for r in rows if r.get("grid_latitude") is not None), None),
+                    "grid_longitude": next((r.get("grid_longitude") for r in rows if r.get("grid_longitude") is not None), None),
                     "input_features": {var: row.get(var) for var in features.VARIABLES} if row is not None else None,
                 }
                 if row is not None and data_available:
@@ -128,6 +120,8 @@ def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "mode
                             prob= float(booster.predict([vector])[0])
                             model_metadata= metadata.get("models", {}).get(str(horizon), metadata.get("models", {}).get(horizon, {}))
                             threshold= model_metadata.get("threshold")
+                            if threshold is None:
+                                threshold= 0.5
                             calibrated= apply_isotonic(model_metadata.get("calibrator"), prob)
                             if calibrated is not None:
                                 prob= calibrated

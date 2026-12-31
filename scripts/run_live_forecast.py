@@ -39,7 +39,8 @@ def main():
         if record.get("probability") is None:
             unavailable+= 1
             continue
-        db.add_prediction(station, parse_timestamp(record["issue_time"]), parse_timestamp(record["target_time"]), record["horizon"], record.get("probability"), record.get("threshold"), record.get("model_version"))
+        provenance= {"source": record.get("input_source"), "latitude": record.get("input_latitude"), "longitude": record.get("input_longitude"), "grid_latitude": record.get("grid_latitude"), "grid_longitude": record.get("grid_longitude"), "features": input_values, "calibrated": record.get("calibrated", False)}
+        db.add_prediction(station, parse_timestamp(record["issue_time"]), parse_timestamp(record["target_time"]), record["horizon"], record.get("probability"), record.get("threshold"), record.get("model_version"), provenance)
         written+= 1
     engine.dispose()
     print(f"predictions={written} unavailable={unavailable} failures={failed}")

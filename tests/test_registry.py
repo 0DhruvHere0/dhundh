@@ -24,3 +24,8 @@ def test_save_metadata_records_schema_and_checksums(tmp_path):
     payload= json.loads(path.read_text())
     assert payload["feature_names"]
     assert payload["model_checksums"]["12"]== registry.file_checksum(model)
+
+def test_horizon_loader_rejects_incompatible_schema(tmp_path):
+    (tmp_path/"metadata.json").write_text(json.dumps({"feature_schema_version": "wrong", "feature_names": registry.lgbm.feature_names()}))
+    with pytest.raises(ValueError, match="schema"):
+        registry.load_validated_horizon(tmp_path, 12)

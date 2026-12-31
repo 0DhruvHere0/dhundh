@@ -29,7 +29,7 @@ def validate(models_dir):
             failures.append(f"checksum:{model_path}")
             continue
         try:
-            registry.load_model(model_path)
+            registry.load_validated_horizon(models_dir, horizon)
         except Exception as error:
             failures.append(f"load:{model_path}:{error}")
     if failures:

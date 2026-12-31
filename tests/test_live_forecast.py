@@ -47,7 +47,7 @@ def test_run_live_forecast_with_mocks():
         fetcher= lambda ** kwargs: rows,
         model_loader= lambda name, horizon, models_dir: (FakeBooster(), "lightgbm-v1"),
     )
-    assert len(records)== 4
+    assert len(records)== 1
     for record in records:
         assert record["model_available"] is True
         assert record["probability"] is not None
@@ -102,7 +102,7 @@ def test_run_live_forecast_marks_missing_issue_row_unavailable():
         models_dir="models",
         fetcher=lambda **kwargs: [],
     )
-    assert len(records)== 4
+    assert len(records)== 1
     assert all(record["data_available"] is False for record in records)
     assert all(record["probability"] is None for record in records)
 
@@ -119,3 +119,6 @@ def test_missing_derived_feature_makes_issue_unavailable():
     )
     assert all(record["data_available"] is False for record in records)
     assert all(record["probability"] is None for record in records)
+
+def test_issue_times_round_to_utc_cycle():
+    assert live_forecast.issue_times("2024-01-01T17:45:00Z", count=1)== ["2024-01-01T12:00:00Z"]

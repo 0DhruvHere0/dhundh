@@ -8,6 +8,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    JSON,
     String,
     UniqueConstraint,
     create_engine,
@@ -43,6 +44,11 @@ def init_db(engine=None):
     if "source" not in {column["name"] for column in inspect(engine).get_columns("forecast_inputs")}:
         with engine.begin() as connection:
             connection.execute(text("ALTER TABLE forecast_inputs ADD COLUMN source VARCHAR"))
+    prediction_columns= {column["name"] for column in inspect(engine).get_columns("predictions")}
+    with engine.begin() as connection:
+        for name, sql_type in (("created_at", "TIMESTAMP"), ("status", "VARCHAR"), ("input_metadata", "JSON")):
+            if name not in prediction_columns:
+                connection.execute(text(f"ALTER TABLE predictions ADD COLUMN {name} {sql_type}"))
     return engine
 
 
@@ -96,6 +102,9 @@ class Prediction(Base):
     probability= Column(Float)
     threshold= Column(Float)
     model_version= Column(String)
+    created_at= Column(DateTime, default= utcnow)
+    status= Column(String, default= "issued")
+    input_metadata= Column(JSON)
     __table_args__= (UniqueConstraint("station_id", "issue_time", "horizon"),)
 
 
@@ -152,14 +161,16 @@ def add_forecast_input(station, issue_time, t2m=None, d2m=None, u=None, v=None, 
         return connection.execute(select(ForecastInput).where(ForecastInput.station_id == station.id, ForecastInput.issue_time == issue_time)).first()
 
 
-def add_prediction(station, issue_time, target_time, horizon, probability, threshold, model_version):
+def add_prediction(station, issue_time, target_time, horizon, probability, threshold, model_version, input_metadata=None):
+    if probability is None or not 0<=probability<=1 or not model_version:
+        raise ValueError("Issued predictions require a valid probability and model version")
     engine= get_engine()
     try:
         with engine.begin() as connection:
             existing= connection.execute(select(Prediction).where(Prediction.station_id == station.id, Prediction.issue_time == issue_time, Prediction.horizon == horizon)).first()
             if existing is not None:
                 return existing
-            connection.execute(insert(Prediction).values(station_id= station.id, issue_time= issue_time, target_time= target_time, horizon= horizon, probability= probability, threshold= threshold, model_version= model_version))
+            connection.execute(insert(Prediction).values(station_id= station.id, issue_time= issue_time, target_time= target_time, horizon= horizon, probability= probability, threshold= threshold, model_version= model_version, status= "issued", input_metadata= input_metadata))
     except IntegrityError:
         pass
     query= select(Prediction).where(Prediction.station_id == station.id, Prediction.issue_time == issue_time, Prediction.horizon == horizon)

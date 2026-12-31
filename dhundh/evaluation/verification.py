@@ -3,6 +3,7 @@ import datetime as dt
 from dhundh.data_processing import observations as obs_pkg
 from dhundh.pipelines.metar_audit import build_events
 from dhundh.pipelines.metar_audit import classify
+from dhundh.evaluation import metrics
 
 
 def previous_hour_key(key):
@@ -17,7 +18,7 @@ def load_fog_observations(start, end, **kwargs):
     hourly= obs_pkg.load_hourly(start, end, **kwargs)
     fog= {}
     for t, vis in hourly.items():
-        fog[t]= classify(vis)
+        fog[t]= classify(vis) if vis is not None else None
     return fog
 
 
@@ -53,7 +54,7 @@ def baseline_label(record, observations):
     if not issue:
         return None
     label= observations.get(issue, None)
-    if label is None:
+    if label not in ("fog", "clear"):
         return None
     return 1 if label== "fog" else 0
 
@@ -63,14 +64,18 @@ def verify_predictions(predictions, observations):
     pred_times= []
     obs_fog_times= []
     baseline_tp= baseline_fp= baseline_fn= baseline_tn= baseline_unknown= 0
+    labels= []
+    probabilities= []
     for record in predictions:
         target= record.get("target_time", None)
         y_pred= prediction_label(record)
         actual= observations.get(target, None) if target else None
         base= baseline_label(record, observations)
-        if y_pred is None or actual is None:
+        if y_pred is None or actual not in ("fog", "clear"):
             unknown+= 1
         else:
+            labels.append(int(actual=="fog"))
+            probabilities.append(record["probability"])
             if actual== "fog":
                 obs_fog_times.append(target)
             if y_pred== 1:
@@ -83,7 +88,7 @@ def verify_predictions(predictions, observations):
                 fn+= 1
             else:
                 tn+= 1
-        if base is None or actual is None:
+        if base is None or actual not in ("fog", "clear"):
             baseline_unknown+= 1
         else:
             actual_fog= 1 if actual== "fog" else 0
@@ -117,6 +122,9 @@ def verify_predictions(predictions, observations):
         "precision": precision,
         "recall": recall,
         "false_alarm_rate": far,
+        "pr_auc": metrics.pr_auc(labels, probabilities),
+        "brier_score": metrics.brier_score(labels, probabilities),
+        "reliability": metrics.reliability(labels, probabilities),
         "event_precision": event_precision,
         "event_recall": event_recall,
         "baseline": {

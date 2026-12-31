@@ -1,6 +1,16 @@
 from dhundh.evaluation import verification
 
 
+def test_unknown_observation_is_never_a_clear_label():
+    report= verification.verify_predictions(
+        [{"target_time": "2024-01-01T00:00:00Z", "probability": 0.8}],
+        {"2024-01-01T00:00:00Z": "unknown"},
+    )
+    assert report["unknown"]==1
+    assert report["fp"]==report["tn"]==0
+    assert report["brier_score"] is None
+
+
 def test_verify_predictions_counts_and_events():
     observations= {
         "2024-01-01T00:00:00Z": "fog",

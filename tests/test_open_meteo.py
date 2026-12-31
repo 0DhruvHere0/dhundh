@@ -1,4 +1,12 @@
+import pytest
+
 from dhundh.data_sources import open_meteo
+
+
+def test_gfs_rejects_unexpected_units(monkeypatch):
+    monkeypatch.setattr(open_meteo, "fetch_json", lambda url: {"hourly_units": {"temperature_2m": "°F"}})
+    with pytest.raises(ValueError, match="Unexpected GFS unit"):
+        open_meteo.fetch_hourly(28.5, 77, "2020-01-01", "2020-01-01", vars= ["temperature_2m"])
 
 
 def test_build_query_uses_provider_variables_and_dates():
@@ -17,6 +25,7 @@ def test_build_query_uses_provider_variables_and_dates():
 
 def test_fetch_hourly_parses_array_series_and_maps_features(monkeypatch):
     payload={
+        "hourly_units": dict(open_meteo.EXPECTED_UNITS),
         "hourly": {
             "time":["2026-12-19T18:00"],
             "temperature_2m":[12.5],

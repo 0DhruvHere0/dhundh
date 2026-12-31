@@ -22,6 +22,9 @@ No production forecast probabilities or model performance metrics are claimed un
 
 ### Local application
 
+See [Operational inference and verification](docs/operational-inference.md)
+for the GFS mapping, limitations and forecast lifecycle.
+
 Create the environment and install dependencies from the repository root.
 
 ```bash
