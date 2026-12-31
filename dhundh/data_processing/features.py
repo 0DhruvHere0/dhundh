@@ -78,10 +78,16 @@ def parse_hour_key(text):
 
 
 def normalize_hour_key(timestamp):
-    match= re.match(r"^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2}):(\d{2})", str(timestamp))
-    if not match:
+    text= str(timestamp)
+    if not re.match(r"^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}", text):
         return None
-    return f"{match.group(1)}T{match.group(2)}:00:00Z"
+    try:
+        moment= dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is not None:
+        moment= moment.astimezone(dt.timezone.utc)
+    return moment.strftime("%Y-%m-%dT%H:00:00Z")
 
 
 def shift_hour_key(key, offset):
@@ -101,6 +107,13 @@ def hour_value(hours, key, var):
     if not isinstance(data, dict):
         return None
     return data.get(var, None)
+
+def finite_value(value):
+    try:
+        value= float(value)
+    except (TypeError, ValueError):
+        return None
+    return value if math.isfinite(value) else None
 
 
 def trend_value(hours, key, var, lag):
@@ -122,7 +135,7 @@ def build_feature_frame(frame):
         norm= normalize_hour_key(key)
         if not norm:
             continue
-        hours[norm]= data if isinstance(data, dict) else {}
+        hours[norm]= {var: finite_value(data.get(var)) for var in VARIABLES} if isinstance(data, dict) else {}
     rows= []
     for key in sorted(hours):
         data= hours[key]

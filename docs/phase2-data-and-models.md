@@ -118,6 +118,44 @@ To distribute approved models without committing them to Git, package the valida
 
 Upload the archive to a versioned GitHub Release and configure repository secrets `DHUNDH_MODEL_ARTIFACT_URL` and `DHUNDH_MODEL_ARTIFACT_SHA256`. The live workflow fetches that exact URL, checks the archive digest, safely extracts only the four expected files, and validates the embedded metadata checksums before using the models. Missing configuration, HTTP authentication failures, checksum mismatches, invalid archives and model validation failures are reported as separate errors.
 
+## Recovering an existing CDS request
+
+Inspect local readiness and, optionally, query an existing request without
+submitting or downloading anything.
+
+```bash
+.venv/bin/python scripts/era5_status.py --request-id REQUEST_ID
+```
+
+The remote dataset and request parameters are matched to the local manifest.
+An accepted request is not a validated file. The downloader is sequential
+to limit load on CDS. New submissions record the request ID before waiting
+for the result. A connection failure during submission may leave the
+submission outcome unknown. Reconcile that entry against the CDS request
+history before taking any further action.
+
+If a downloader has stopped and an existing request is successful, recover
+it with the matching target from the manifest.
+
+```bash
+.venv/bin/python scripts/recover_era5_request.py --request-id REQUEST_ID --target PATH_FROM_MANIFEST
+```
+
+Recovery checks the remote request identity and validates the temporary
+NetCDF before installing it. It refuses to run while the standard downloader
+is active. Keep a single manifest writer. For accepted or running requests,
+leave them in place and check later. Never rerun a submission to recover
+an unknown request. Invalid existing files require manual inspection.
+
+At the December 31, 2026 diagnostic, CDS reported the March 2011 Pressure
+Levels request as accepted. Four of 70 chunks had both files validated.
+The March Single Levels file was present. The active downloader used the
+older blocking client, so its request ID was reconciled against CDS request
+parameters. This is a point-in-time observation. Use the status command for
+current state. The available complete months cover one winter and cannot
+support the configured independent winter-based training, validation and test
+splits.
+
 ## Verified locally
 
 - `cdsapi` 0.7.7 imports in the project virtual environment.

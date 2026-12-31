@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 import json
+import pytest
 
 import dhundh.data_sources.era5 as source
 from dhundh import config
@@ -35,8 +36,11 @@ def test_required_month_chunks_only_include_configured_winter_windows():
 def test_download_request_is_resumable(tmp_path, monkeypatch):
     calls= []
     class Client:
-        def retrieve(self, dataset, request, target):
+        request_id= "mock-id"
+        def submit(self, dataset, request):
             calls.append((dataset, request))
+            return self
+        def download(self, target):
             xr.Dataset({"t2m": (("time",), [10.0])}, coords= {"time": pd.date_range("2020-01-01", periods= 1)}).to_netcdf(target)
     monkeypatch.setattr(source, "throttle", lambda: None)
     target= tmp_path/"file.nc"
@@ -124,9 +128,92 @@ def test_duplicate_accepted_request_is_blocked(tmp_path):
     else:
         raise AssertionError("accepted request should not be resubmitted")
 
+def test_submission_id_survives_download_failure(tmp_path, monkeypatch):
+    manifest= tmp_path/"manifest.json"
+    target= tmp_path/"result.nc"
+    class Remote:
+        request_id= "existing-id"
+        def download(self, path):
+            entry= next(iter(json.loads(manifest.read_text()).values()))
+            assert entry["request_id"]== "existing-id"
+            raise OSError("interrupted")
+    class Client:
+        def submit(self, dataset, request):
+            return Remote()
+    monkeypatch.setattr(source, "throttle", lambda: None)
+    with pytest.raises(RuntimeError, match= "reconcile"):
+        source.download_request("dataset", {"x": 1}, target, client_factory= lambda: Client(), manifest_path= manifest)
+    entry= next(iter(json.loads(manifest.read_text()).values()))
+    assert entry["status"]== "download_pending"
+    assert not target.exists()
+    with pytest.raises(RuntimeError, match= "already exists"):
+        source.download_request("dataset", {"x": 1}, target, client_factory= lambda: None, manifest_path= manifest)
+
+def test_recover_existing_request_checks_identity_and_validates(tmp_path):
+    target= tmp_path/"result.nc"
+    manifest= tmp_path/"manifest.json"
+    request= {"year": ["2020"]}
+    key= source._manifest_key("dataset", request, target)
+    manifest.write_text(json.dumps({key: {"dataset": "dataset", "request": request, "target": str(target), "status": "submitting"}}))
+    class Remote:
+        collection_id= "dataset"
+        status= "successful"
+        def __init__(self):
+            self.request= request
+        def download(self, path):
+            xr.Dataset({"t2m": ("time", [280.0])}, coords= {"time": pd.date_range("2020-01-01", periods= 1)}).to_netcdf(path)
+    remote= Remote()
+    class Client:
+        def get_remote(self, request_id):
+            assert request_id== "existing-id"
+            return remote
+    remote.collection_id= "other"
+    with pytest.raises(RuntimeError, match= "does not match"):
+        source.recover_request("dataset", request, target, "existing-id", manifest_path= manifest, client_factory= lambda: Client())
+    remote.collection_id= "dataset"
+    source.recover_request("dataset", request, target, "existing-id", required_variables= ("t2m",), manifest_path= manifest, client_factory= lambda: Client())
+    entry= json.loads(manifest.read_text())[key]
+    assert entry["status"]== "successful"
+    assert entry["request_id"]== "existing-id"
+    assert entry["sha256"]== source.file_sha256(target)
+
+def test_invalid_download_never_replaces_cache(tmp_path):
+    target= tmp_path/"result.nc"
+    class Remote:
+        def download(self, path):
+            from pathlib import Path
+            Path(path).write_bytes(b"invalid")
+    with pytest.raises(RuntimeError, match= "invalid NetCDF"):
+        source._save_remote_result(Remote(), target, ("t2m",), (), None, None)
+    assert not target.exists()
+    assert not list(tmp_path.glob("*.part"))
+
+def test_same_request_cannot_be_submitted_to_another_path(tmp_path):
+    manifest= tmp_path/"manifest.json"
+    original= tmp_path/"original.nc"
+    request= {"year": ["2020"]}
+    key= source._manifest_key("dataset", request, original)
+    manifest.write_text(json.dumps({key: {"dataset": "dataset", "request": request, "target": str(original), "status": "accepted"}}))
+    with pytest.raises(RuntimeError, match= "Equivalent ERA5 request"):
+        source.download_request("dataset", request, tmp_path/"other.nc", manifest_path= manifest, client_factory= lambda: None)
+
+def test_checksum_mismatch_blocks_cached_result(tmp_path):
+    target= tmp_path/"result.nc"
+    xr.Dataset({"t2m": ("time", [280.0])}, coords= {"time": pd.date_range("2020-01-01", periods= 1)}).to_netcdf(target)
+    manifest= tmp_path/"manifest.json"
+    key= source._manifest_key("dataset", {}, target)
+    manifest.write_text(json.dumps({key: {"sha256": "wrong"}}))
+    with pytest.raises(RuntimeError, match= "checksum mismatch"):
+        source.download_request("dataset", {}, target, manifest_path= manifest)
+
 def test_download_cached_validates_mocked_files(tmp_path):
     class Client:
-        def retrieve(self, dataset, request, target):
+        request_id= "mock-id"
+        def submit(self, dataset, request):
+            self.dataset= dataset
+            return self
+        def download(self, target):
+            dataset= self.dataset
             if dataset== source.SINGLE_DATASET:
                 variables= {name: (("time", "latitude", "longitude"), np.ones((2, 1, 1))) for name in ("t2m", "d2m", "u10", "v10", "blh", "lcc")}
             else:
@@ -134,7 +221,11 @@ def test_download_cached_validates_mocked_files(tmp_path):
             coords= {"time": pd.date_range("2020-01-01", periods= 2, freq= "h"), "latitude": [28.5], "longitude": [77.0]}
             if dataset== source.PRESSURE_DATASET:
                 coords["level"]= [925, 850]
-            xr.Dataset(variables, coords= coords).to_netcdf(target)
+            result= xr.Dataset(variables, coords= coords)
+            units= {"t2m": "K", "d2m": "K", "u10": "m s**-1", "v10": "m s**-1", "blh": "m", "lcc": "1", "t": "K"}
+            for name in result.data_vars:
+                result[name].attrs["units"]= units[name]
+            result.to_netcdf(target)
     manifest= tmp_path/"manifest.json"
     paths= source.download_cached(start="2020-01-01T00:00:00Z", end="2020-01-01T01:00:00Z", cache_dir= tmp_path, client_factory= lambda: Client(), manifest_path= manifest)
     assert len(paths)== 2
