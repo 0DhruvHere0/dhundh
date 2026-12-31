@@ -18,3 +18,13 @@ def test_snapshot_validator_rejects_invalid_probability():
     payload["locations"][0]["live"]=[{"probability": 1.5}]
     with pytest.raises(ValueError):
         validate_snapshot(payload)
+
+
+def test_optional_evaluation_uses_horizon_reports():
+    snapshot= json.loads(SNAPSHOT.read_text())
+    station= snapshot["locations"][0]
+    station["evaluation"]= {"24": {"model": {"precision": None}}}
+    assert validate_snapshot(snapshot)
+    station["evaluation"]= {"24": None}
+    with pytest.raises(ValueError,match="station evaluation"):
+        validate_snapshot(snapshot)

@@ -34,11 +34,11 @@ function selected(){
 function asNumber(value){
   return typeof value==="number" && Number.isFinite(value)?value:null;
 }
-function formatIST(value,options={dateStyle:"medium",timeStyle:"short"}){
+function formatUTC(value,options={dateStyle:"medium",timeStyle:"short"}){
   if (!value) return "—";
   const date=new Date(String(value).replace("Z","+00:00"));
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString("en-IN",{...options,timeZone:"Asia/Kolkata"});
+  return date.toLocaleString("en-IN",{...options,timeZone:"UTC"})+" UTC";
 }
 function formatAge(value){
   if (!value) return "time unavailable";
@@ -62,13 +62,14 @@ function probabilityFor(location,horizon){
   const key=`${horizon}h`;
   const fog=isObject(location?.fog_probabilities)?location.fog_probabilities:{};
   const live=Array.isArray(location?.live)?location.live:[];
-  const records=live.filter(record=>Number(record?.horizon)===horizon&&asNumber(record?.probability)!==null);
+  const records=live.filter(record=>Number(record?.horizon)===horizon&&record.model_available!==false&&record.data_available!==false&&asNumber(record?.probability)!==null&&record.probability>=0&&record.probability<=1);
+  if(location?.models?.available===false) return {value:null,source:null,record:null};
   if (records.length){
     records.sort((a,b)=>String(b.issue_time||"").localeCompare(String(a.issue_time||"")));
     return {value:asNumber(records[0].probability),source:"live",record:records[0],stale:forecastIsStale(records[0])};
   }
   if (fog.available===true&&asNumber(fog[key])!==null){
-    return {value:asNumber(fog[key]),source:"snapshot",record:null};
+    return {value:asNumber(fog[key]),source:"snapshot",record:null,stale:snapshotIsStale()};
   }
   return {value:null,source:null,record:null};
 }
@@ -98,7 +99,7 @@ function renderSnapshotStatus(){
   host.className=`snapshot-status${stale?" stale":""}`;
   const dot=element("span","status-dot");
   dot.style.background=stale?"var(--yellow)":"var(--green)";
-  host.append(dot,element("span",null,`${stale?"Stale snapshot":"Snapshot current"} · generated ${formatIST(state.snapshot.generated_at)} (${formatAge(state.snapshot.generated_at)})`));
+  host.append(dot,element("span",null,`${stale?"Stale snapshot":"Snapshot current"} · generated ${formatUTC(state.snapshot.generated_at)} (${formatAge(state.snapshot.generated_at)})`));
 }
 function renderLocationList(){
   const host=document.getElementById("location-list");
@@ -143,7 +144,8 @@ function renderLayers(){
   }
 }
 function ensureMap(){
-  if (state.map||typeof L==="undefined") return;
+  if (state.map) return;
+  if (typeof L==="undefined"){document.getElementById("forecast-map").textContent="Basemap unavailable. Station coordinates appear below.";return;}
   state.map=L.map("forecast-map",{zoomControl:false,attributionControl:true});
   L.control.zoom({position:"bottomright"}).addTo(state.map);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap contributors"}).addTo(state.map);
@@ -157,6 +159,7 @@ function popupFor(location,probability){
   return wrapper;
 }
 function renderMap(){
+  if(state.activeView!=="forecast") return;
   ensureMap();
   if (!state.map||!state.markerLayer) return;
   state.markerLayer.clearLayers();
@@ -174,9 +177,9 @@ function renderMap(){
       fillOpacity:location.name===state.selectedLocation ? .82 : .58,
       weight:location.name===state.selectedLocation?2:1,
     });
-    marker.bindTooltip(`${location.name||"Station"} · ${riskLabel(result.value)}`,{direction:"top"});
+    marker.bindTooltip(element("span",null,`${location.name||"Station"} · ${result.stale?"Stale forecast":riskLabel(result.value)}`),{direction:"top"});
     marker.bindPopup(popupFor(location,result));
-    marker.on("click",()=>{state.selectedLocation=location.name;renderAll();});
+    marker.on("click",()=>{state.selectedLocation=location.name;renderAll();state.markerLayer.eachLayer(layer=>{if(layer.getLatLng().equals([latitude,longitude]))layer.openPopup();});});
     marker.addTo(state.markerLayer);
     points.push([latitude,longitude]);
   }
@@ -208,8 +211,8 @@ function renderSummary(){
   const model=isObject(location?.models)?location.models:{};
   const cards=[
     ["FOG PROBABILITY",result.value===null?"No data":`${Math.round(result.value*100)}%`,`${state.selectedHorizon}h horizon · ${result.stale?"stale forecast":result.value===null?"awaiting model":result.source==="live"?"live record":"snapshot record"}`,result.value===null?"":"orange"],
-    ["CURRENT WEATHER",weather.available===true?"Available":"Unavailable",weather.available===true?formatIST(weather.observed_at):"No live observation",weather.available===true?"green":""],
-    ["MODEL STATUS",model.available===true?"Operational":"Not loaded",model.available===true?`Version ${model.version||"unversioned"}`:"Artifacts unavailable",model.available===true?"green":""],
+    ["CURRENT WEATHER",weather.available===true?"Available":"Unavailable",weather.available===true?formatUTC(weather.observed_at):"No live observation",weather.available===true?"green":""],
+    ["MODEL STATUS",model.available===true?"Available":"Not loaded",model.available===true?`Version ${model.version||"unversioned"}`:"Artifacts unavailable",model.available===true?"green":""],
     ["DATA FRESHNESS",snapshotIsStale()?"Stale":"Current",formatAge(state.snapshot?.generated_at),snapshotIsStale()?"":"green"],
   ];
   cards.forEach(([label,value,meta,kind])=>{const card=element("div","summary-card");card.append(element("div","summary-label",label),element("div",`summary-value ${kind}`,value),element("div","summary-meta",meta));host.append(card);});
@@ -225,6 +228,7 @@ function renderForecastView(){
   if (!host) return;
   clear(host);
   const location=selected();
+  host.append(element("h3",null,location?.name||"Station"),element("p",null,`${location?.latitude??"—"}° N / ${location?.longitude??"—"}° E`),element("p",null,location?.current_weather?.available?"Temperature "+valueWithUnit(location.current_weather.temperature,"°C"):"Current weather unavailable"));
   HORIZONS.forEach(horizon=>{const result=probabilityFor(location,horizon);const row=element("div","forecast-row");const label=element("div");label.append(element("div","forecast-row-label",`${horizon} hours`),element("div","forecast-row-meta",result.value===null?"No live prediction record":result.record?.calibrated===true?"Calibrated probability":"Model probability"));const bar=element("div","forecast-bar");const fill=element("span");fill.style.width=result.value===null?"0%":`${Math.round(result.value*100)}%`;if(result.value!==null)fill.style.background=probabilityColor(result.value);bar.append(fill);row.append(label,bar,element("div","forecast-value",result.value===null?"No data":`${Math.round(result.value*100)}%`));host.append(row);});
 }
 function renderHistoricalView(){
@@ -242,19 +246,19 @@ function renderHistoricalView(){
 function renderPerformanceView(){
   const host=document.getElementById("performance-metrics");
   if (!host) return;
-  clear(host);const verification=isObject(selected()?.verification)?selected().verification:null;
-  [["Evaluated predictions","n","Verification is not populated"],["Precision","precision","Live verification is not populated"],["Recall","recall","Live verification is not populated"],["False-alarm rate","false_alarm_rate","Requires verified negatives"],["Event precision","event_precision","Requires verified events"],["Event recall","event_recall","Requires verified events"]].forEach(([label,key,meta])=>{const value=verification&&verification[key]!==null&&verification[key]!==undefined?String(verification[key]):"No data";const card=element("article","metric-card");card.append(element("h3",null,label),element("div","big",value),element("p",null,verification?"Reported from the stored verification contract.":meta));host.append(card);});
+  renderEvaluation(host,selected()?.evaluation?.[String(state.selectedHorizon)]);
 }
 function renderSourceStatus(){
   const host=document.getElementById("source-status");
   if (!host) return;
-  clear(host);host.append(element("div","eyebrow","DATA SOURCES"),element("h3",null,"Transparent by design"),element("p",null,"Historical labels come from IEM METAR/ASOS. Live forecasts will use Open-Meteo GFS after model artifacts and forecast inputs are available."));const note=element("div","integrity-note");note.append(element("strong",null,"Current state"),document.createTextNode(" The snapshot has historical audit data but no live prediction records."));host.append(note);
+  clear(host);host.append(element("h3",null,"How to read a forecast"),element("p",null,"Fog means hourly minimum METAR visibility below 1,000 metres. Missing observations remain unknown. VIDP represents the airport and local conditions can differ across Delhi NCR."),element("p",null,"LightGBM learns from historical ERA5 weather and METAR visibility. At issue time, GFS supplies weather inputs for the 12, 24 and 36 hour forecasts. Differences between GFS and ERA5 can affect probabilities. Use official aviation guidance for operations."));
 }
 function activateView(view){
   state.activeView=view;
   document.querySelectorAll(".view").forEach(item=>item.classList.toggle("active-view",item.id===`view-${view}`));
   document.querySelectorAll(".nav-item").forEach(item=>item.classList.toggle("active",item.dataset.view===view));
-  if(view==="forecast") renderForecastView();
+  if(view==="forecast"){renderForecastView(); renderMap();}
+  document.querySelectorAll(".nav-item").forEach(b=>b.setAttribute("aria-current",b.dataset.view===view?"page":"false"));
   if(view==="historical") renderHistoricalView();
   if(view==="performance") renderPerformanceView();
 }
@@ -284,6 +288,7 @@ function renderSelectedLocation(){
   }
   layout.append(valueBlock,meter);
   host.append(heading,layout);
+  if(result.record)host.append(element("p",null,`Issued ${formatUTC(result.record.issue_time)} / Valid ${formatUTC(result.record.target_time)}${result.stale?" / Stale":""}`));
   if (result.value===null){
     const note=element("div","integrity-note");
     note.append(element("strong",null,"Live forecast not available"),document.createTextNode(" Model artifacts or live prediction records are absent. Historical fog totals below are not substituted for a forecast."));
@@ -315,14 +320,14 @@ function renderWeather(){
     item.append(element("div","weather-value",value),element("div","weather-label",label));
     grid.append(item);
   });
-  host.append(grid,element("div","card-subtitle",`${weather.stale===true?"Stale · ":"Observed "}${formatIST(weather.observed_at)}`));
+  host.append(grid,element("div","card-subtitle",`${weather.stale===true?"Stale · ":"Observed "}${formatUTC(weather.observed_at)}`));
 }
 function renderTimeline(){
   const location=selected();
   const host=document.getElementById("timeline");
   clear(host);
   const head=element("div","timeline-head");
-  head.append(element("div","timeline-title","Forecast timeline"),element("div","timeline-note",`${state.selectedHorizon}h horizon · UTC source / IST display`));
+  head.append(element("div","timeline-title","Forecast timeline"),element("div","timeline-note",`${state.selectedHorizon}h horizon · UTC`));
   host.append(head);
   const live=Array.isArray(location?.live)?location.live:[];
   const records=live.filter(record=>Number(record?.horizon)===state.selectedHorizon);
@@ -338,9 +343,9 @@ function renderTimeline(){
   const scroll=element("div","timeline-scroll");
   for (const entry of entries.slice(0,24)){
     const item=element("div","timeline-item");
-    item.append(element("div","timeline-time",formatIST(entry.time,{weekday:"short",hour:"2-digit",minute:"2-digit"})));
+    item.append(element("div","timeline-time",formatUTC(entry.time,{weekday:"short",hour:"2-digit",minute:"2-digit"})));
     item.append(element("div","timeline-prob",entry.probability===null?"No data":`${Math.round(entry.probability*100)}%`));
-    item.append(element("div","timeline-target",entry.issue?`Issued ${formatIST(entry.issue)}`:"No prediction record"));
+    item.append(element("div","timeline-target",entry.issue?`Issued ${formatUTC(entry.issue)}`:"No prediction record"));
     scroll.append(item);
   }
   host.append(scroll);
@@ -353,12 +358,12 @@ function renderAlerts(){
   title.append(element("span",null,"Alerts & activity"),element("small",null,"LIVE"));
   host.append(title);
   const live=Array.isArray(location?.live)?location.live:[];
-  const alerts=live.filter(record=>!forecastIsStale(record)&&asNumber(record?.probability)!==null&&asNumber(record.probability)>=.6);
+  const alerts=live.filter(record=>!snapshotIsStale()&&!forecastIsStale(record)&&asNumber(record?.probability)!==null&&asNumber(record.threshold)!==null&&record.probability>=record.threshold);
   if (alerts.length){
     alerts.slice(0,3).forEach(record=>{
       const card=element("div","rail-card");
       card.append(element("div","rail-card-title",`${record.horizon}h fog risk · ${Math.round(record.probability*100)}%`));
-      card.append(element("div","rail-card-meta",`Target ${formatIST(record.target_time)} · ${record.model_available===true?"model active":"model unavailable"}`));
+      card.append(element("div","rail-card-meta",`Target ${formatUTC(record.target_time)} · ${record.model_available===true?"model active":"model unavailable"}`));
       host.append(card);
     });
   }else{
@@ -417,6 +422,7 @@ function renderVerification(){
   host.append(card);
 }
 function renderAll(){
+  renderReports();
   renderSummary();
   renderSnapshotStatus();
   renderLocationList();
@@ -437,41 +443,37 @@ function renderAll(){
   renderPerformanceView();
   renderSourceStatus();
   document.getElementById("page-location").textContent=selected()?.name||"—";
-  document.getElementById("rail-date").textContent=new Intl.DateTimeFormat("en-IN",{day:"2-digit",month:"short",year:"numeric",timeZone:"Asia/Kolkata"}).format(new Date());
+  document.getElementById("rail-date").textContent=new Intl.DateTimeFormat("en-IN",{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date());
 }
 async function loadSnapshot(){
-  const response=await fetch("snapshot.json",{cache:"no-store"});
-  if (!response.ok) throw new Error(`snapshot.json returned HTTP ${response.status}`);
-  const payload=await response.json();
-  if (!isObject(payload)||!Array.isArray(payload.locations)) throw new Error("snapshot.json does not match the dashboard contract");
-  return payload;
+  const local=["localhost","127.0.0.1","[::1]"].includes(location.hostname);
+  let response=await fetch(local?"/api/snapshot":"snapshot.json",{cache:"no-store"});
+  if(local && response.status===404) response=await fetch("snapshot.json",{cache:"no-store"});
+  if(!response.ok) throw new Error(`HTTP ${response.status}`);
+  const data=await response.json();
+  if(!isObject(data)||!Array.isArray(data.locations)||data.locations.some(l=>!isObject(l)||typeof l.name!=="string")) throw new Error("Invalid snapshot");
+  return data;
 }
-async function init(){
+async function refresh(){
+  const button=document.getElementById("refresh-button");
+  button.disabled=true;
   try{
     state.snapshot=await loadSnapshot();
-    state.selectedLocation=locations()[0]?.name||null;
-    const mapToggle=document.getElementById("map-toggle");
-    if (mapToggle){
-      mapToggle.addEventListener("pointerdown",event=>{
-        event.preventDefault();
-        toggleMapVisibility();
-      });
-      mapToggle.addEventListener("keydown",event=>{
-        if (event.key!=="Enter"&&event.key!==" ") return;
-        event.preventDefault();
-        toggleMapVisibility();
-      });
-    }
-    document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>activateView(button.dataset.view)));
-    document.getElementById("refresh-button")?.addEventListener("click",async event=>{const button=event.currentTarget;button.disabled=true;button.textContent="Refreshing…";try{state.snapshot=await loadSnapshot();renderAll();}catch(error){const status=document.getElementById("snapshot-status");status.className="snapshot-status error";status.textContent=`Refresh failed: ${error.message}`;}finally{button.disabled=false;button.textContent="Refresh snapshot";}});
-    document.getElementById("map-search")?.addEventListener("input",event=>{state.search=event.target.value.trim();renderMap();});
-    document.getElementById("sidebar-toggle")?.addEventListener("click",()=>document.querySelector(".sidebar")?.classList.toggle("collapsed"));
+    state.selectedLocation=selected()?.name||null;
     renderAll();
   }catch(error){
-    const host=document.getElementById("fatal-error");
-    host.hidden=false;
-    host.textContent=`Dhundh could not load the dashboard snapshot. ${error.message}`;
-    renderSnapshotStatus();
-  }
+    document.getElementById("snapshot-status").textContent=`Update failed (${error.message}). ${state.snapshot?"Showing the previous snapshot.":"Retry to load station data."}`;
+  }finally{button.disabled=false;}
+}
+function init(){
+  document.getElementById("map-toggle").onclick=toggleMapVisibility;
+  document.querySelectorAll(".nav-item").forEach(b=>b.onclick=()=>{location.hash=b.dataset.view;});
+  const navigate=()=>activateView(Array.from(document.querySelectorAll(".nav-item")).find(b=>"#"+b.dataset.view===location.hash)?.dataset.view||"overview");
+  window.addEventListener("hashchange",navigate);
+  navigate();
+  document.getElementById("refresh-button").onclick=refresh;
+  document.getElementById("map-search").oninput=e=>{state.search=e.target.value.trim();renderMap();};
+  refresh();
+  fetch("station-archive.json").then(r=>r.json()).then(data=>{state.archive=data;renderArchive();}).catch(()=>renderArchive());
 }
 init();

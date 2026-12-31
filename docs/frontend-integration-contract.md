@@ -189,3 +189,15 @@ The checked-in snapshot currently contains no live prediction records:
 - Current weather and hourly forecast weather require observation data that is not stored in the snapshot source.
 
 The live prediction records required by `live[]` would come from `dhundh/pipelines/live_forecast.py` run with model artifacts in `models/` and forecast inputs from Open-Meteo; none of these are currently available.
+
+The local dashboard reads /api/snapshot. Static hosting serves snapshot.json.
+Live records may include an outcome from the verification result at the same
+prediction ID and target hour. A missing outcome means verification is pending
+or the observation is unknown. An optional station evaluation object contains
+the horizon entries from docs/evaluation-report.json for VIDP.
+
+The static station-archive.json contains compact monthly historical observations.
+Regenerate it from the configured local winter METAR files with
+`.venv/bin/python scripts/build_station_archive.py`. Month names use UTC.
+The median uses hourly minimum visibility. The fog share denominator includes
+only hours with known visibility. Event durations are inclusive elapsed hours.

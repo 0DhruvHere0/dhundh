@@ -1,0 +1,452 @@
+{
+ "VIDP": [
+  {
+   "month": "2010-11",
+   "fog": 234,
+   "known": 705,
+   "median_m": 1400.12928,
+   "events": 30,
+   "event_span_hours": 239.0
+  },
+  {
+   "month": "2010-12",
+   "fog": 368,
+   "known": 706,
+   "median_m": 997.79328,
+   "events": 29,
+   "event_span_hours": 380.0
+  },
+  {
+   "month": "2011-01",
+   "fog": 154,
+   "known": 420,
+   "median_m": 1649.5776,
+   "events": 33,
+   "event_span_hours": 172.0
+  },
+  {
+   "month": "2011-02",
+   "fog": 37,
+   "known": 115,
+   "median_m": 1995.58656,
+   "events": 17,
+   "event_span_hours": 40.0
+  },
+  {
+   "month": "2011-11",
+   "fog": 280,
+   "known": 711,
+   "median_m": 1303.5686400000002,
+   "events": 28,
+   "event_span_hours": 285.0
+  },
+  {
+   "month": "2011-12",
+   "fog": 402,
+   "known": 710,
+   "median_m": 901.2326400000001,
+   "events": 29,
+   "event_span_hours": 424.0
+  },
+  {
+   "month": "2012-01",
+   "fog": 308,
+   "known": 679,
+   "median_m": 1303.5686400000002,
+   "events": 32,
+   "event_span_hours": 316.0
+  },
+  {
+   "month": "2012-02",
+   "fog": 104,
+   "known": 681,
+   "median_m": 2800.25856,
+   "events": 20,
+   "event_span_hours": 102.0
+  },
+  {
+   "month": "2012-11",
+   "fog": 308,
+   "known": 700,
+   "median_m": 1207.008,
+   "events": 21,
+   "event_span_hours": 314.0
+  },
+  {
+   "month": "2012-12",
+   "fog": 196,
+   "known": 705,
+   "median_m": 1593.25056,
+   "events": 20,
+   "event_span_hours": 203.0
+  },
+  {
+   "month": "2013-01",
+   "fog": 317,
+   "known": 690,
+   "median_m": 1207.008,
+   "events": 36,
+   "event_span_hours": 327.0
+  },
+  {
+   "month": "2013-02",
+   "fog": 145,
+   "known": 650,
+   "median_m": 2204.80128,
+   "events": 23,
+   "event_span_hours": 152.0
+  },
+  {
+   "month": "2013-11",
+   "fog": 201,
+   "known": 701,
+   "median_m": 1593.25056,
+   "events": 19,
+   "event_span_hours": 206.0
+  },
+  {
+   "month": "2013-12",
+   "fog": 313,
+   "known": 692,
+   "median_m": 1207.008,
+   "events": 25,
+   "event_span_hours": 332.0
+  },
+  {
+   "month": "2014-01",
+   "fog": 411,
+   "known": 653,
+   "median_m": 756.39168,
+   "events": 36,
+   "event_span_hours": 428.0
+  },
+  {
+   "month": "2014-02",
+   "fog": 203,
+   "known": 628,
+   "median_m": 1593.25056,
+   "events": 29,
+   "event_span_hours": 204.0
+  },
+  {
+   "month": "2014-11",
+   "fog": 197,
+   "known": 697,
+   "median_m": 1593.25056,
+   "events": 25,
+   "event_span_hours": 203.0
+  },
+  {
+   "month": "2014-12",
+   "fog": 301,
+   "known": 696,
+   "median_m": 1303.5686400000002,
+   "events": 24,
+   "event_span_hours": 339.0
+  },
+  {
+   "month": "2015-01",
+   "fog": 385,
+   "known": 619,
+   "median_m": 901.2326400000001,
+   "events": 35,
+   "event_span_hours": 387.0
+  },
+  {
+   "month": "2015-02",
+   "fog": 115,
+   "known": 552,
+   "median_m": 1995.58656,
+   "events": 20,
+   "event_span_hours": 117.0
+  },
+  {
+   "month": "2015-11",
+   "fog": 186,
+   "known": 504,
+   "median_m": 1400.12928,
+   "events": 26,
+   "event_span_hours": 204.0
+  },
+  {
+   "month": "2015-12",
+   "fog": 355,
+   "known": 632,
+   "median_m": 997.79328,
+   "events": 31,
+   "event_span_hours": 382.0
+  },
+  {
+   "month": "2016-01",
+   "fog": 443,
+   "known": 676,
+   "median_m": 804.672,
+   "events": 34,
+   "event_span_hours": 455.0
+  },
+  {
+   "month": "2016-02",
+   "fog": 137,
+   "known": 645,
+   "median_m": 2092.1472000000003,
+   "events": 23,
+   "event_span_hours": 144.0
+  },
+  {
+   "month": "2016-11",
+   "fog": 377,
+   "known": 707,
+   "median_m": 997.79328,
+   "events": 21,
+   "event_span_hours": 383.0
+  },
+  {
+   "month": "2016-12",
+   "fog": 398,
+   "known": 703,
+   "median_m": 997.79328,
+   "events": 34,
+   "event_span_hours": 419.0
+  },
+  {
+   "month": "2017-01",
+   "fog": 452,
+   "known": 717,
+   "median_m": 901.2326400000001,
+   "events": 31,
+   "event_span_hours": 463.0
+  },
+  {
+   "month": "2017-02",
+   "fog": 140,
+   "known": 665,
+   "median_m": 2092.1472000000003,
+   "events": 18,
+   "event_span_hours": 137.0
+  },
+  {
+   "month": "2017-11",
+   "fog": 216,
+   "known": 711,
+   "median_m": 1496.68992,
+   "events": 20,
+   "event_span_hours": 224.0
+  },
+  {
+   "month": "2017-12",
+   "fog": 224,
+   "known": 729,
+   "median_m": 1496.68992,
+   "events": 27,
+   "event_span_hours": 228.0
+  },
+  {
+   "month": "2018-01",
+   "fog": 344,
+   "known": 712,
+   "median_m": 1094.35392,
+   "events": 31,
+   "event_span_hours": 357.0
+  },
+  {
+   "month": "2018-02",
+   "fog": 87,
+   "known": 671,
+   "median_m": 2494.4832,
+   "events": 19,
+   "event_span_hours": 87.0
+  },
+  {
+   "month": "2018-11",
+   "fog": 83,
+   "known": 699,
+   "median_m": 2204.80128,
+   "events": 19,
+   "event_span_hours": 83.0
+  },
+  {
+   "month": "2018-12",
+   "fog": 215,
+   "known": 735,
+   "median_m": 1496.68992,
+   "events": 30,
+   "event_span_hours": 217.0
+  },
+  {
+   "month": "2019-01",
+   "fog": 211,
+   "known": 691,
+   "median_m": 1496.68992,
+   "events": 30,
+   "event_span_hours": 213.0
+  },
+  {
+   "month": "2019-02",
+   "fog": 173,
+   "known": 670,
+   "median_m": 1802.4652800000001,
+   "events": 24,
+   "event_span_hours": 177.0
+  },
+  {
+   "month": "2019-11",
+   "fog": 197,
+   "known": 687,
+   "median_m": 1802.4652800000001,
+   "events": 22,
+   "event_span_hours": 205.0
+  },
+  {
+   "month": "2019-12",
+   "fog": 424,
+   "known": 712,
+   "median_m": 901.2326400000001,
+   "events": 23,
+   "event_span_hours": 441.0
+  },
+  {
+   "month": "2020-01",
+   "fog": 288,
+   "known": 729,
+   "median_m": 1207.008,
+   "events": 24,
+   "event_span_hours": 280.0
+  },
+  {
+   "month": "2020-02",
+   "fog": 130,
+   "known": 694,
+   "median_m": 1995.58656,
+   "events": 19,
+   "event_span_hours": 131.0
+  },
+  {
+   "month": "2020-11",
+   "fog": 167,
+   "known": 712,
+   "median_m": 1705.9046400000002,
+   "events": 21,
+   "event_span_hours": 168.0
+  },
+  {
+   "month": "2020-12",
+   "fog": 247,
+   "known": 736,
+   "median_m": 1496.68992,
+   "events": 29,
+   "event_span_hours": 258.0
+  },
+  {
+   "month": "2021-01",
+   "fog": 334,
+   "known": 652,
+   "median_m": 997.79328,
+   "events": 28,
+   "event_span_hours": 337.0
+  },
+  {
+   "month": "2021-02",
+   "fog": 175,
+   "known": 662,
+   "median_m": 1802.4652800000001,
+   "events": 23,
+   "event_span_hours": 176.0
+  },
+  {
+   "month": "2021-11",
+   "fog": 159,
+   "known": 714,
+   "median_m": 1544.97024,
+   "events": 21,
+   "event_span_hours": 160.0
+  },
+  {
+   "month": "2021-12",
+   "fog": 140,
+   "known": 742,
+   "median_m": 1802.4652800000001,
+   "events": 24,
+   "event_span_hours": 146.0
+  },
+  {
+   "month": "2022-01",
+   "fog": 301,
+   "known": 741,
+   "median_m": 1207.008,
+   "events": 28,
+   "event_span_hours": 311.0
+  },
+  {
+   "month": "2022-02",
+   "fog": 80,
+   "known": 668,
+   "median_m": 2494.4832,
+   "events": 10,
+   "event_span_hours": 70.0
+  },
+  {
+   "month": "2022-11",
+   "fog": 54,
+   "known": 720,
+   "median_m": 2204.80128,
+   "events": 12,
+   "event_span_hours": 55.0
+  },
+  {
+   "month": "2022-12",
+   "fog": 165,
+   "known": 743,
+   "median_m": 1802.4652800000001,
+   "events": 18,
+   "event_span_hours": 171.0
+  },
+  {
+   "month": "2023-01",
+   "fog": 342,
+   "known": 735,
+   "median_m": 1207.008,
+   "events": 27,
+   "event_span_hours": 351.0
+  },
+  {
+   "month": "2023-02",
+   "fog": 43,
+   "known": 669,
+   "median_m": 2494.4832,
+   "events": 7,
+   "event_span_hours": 39.0
+  },
+  {
+   "month": "2023-11",
+   "fog": 207,
+   "known": 717,
+   "median_m": 1496.68992,
+   "events": 29,
+   "event_span_hours": 214.0
+  },
+  {
+   "month": "2023-12",
+   "fog": 257,
+   "known": 732,
+   "median_m": 1303.5686400000002,
+   "events": 28,
+   "event_span_hours": 255.0
+  },
+  {
+   "month": "2024-01",
+   "fog": 377,
+   "known": 721,
+   "median_m": 997.79328,
+   "events": 29,
+   "event_span_hours": 385.0
+  },
+  {
+   "month": "2024-02",
+   "fog": 89,
+   "known": 692,
+   "median_m": 2494.4832,
+   "events": 16,
+   "event_span_hours": 89.0
+  }
+ ]
+}

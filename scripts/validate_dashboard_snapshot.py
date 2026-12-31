@@ -14,8 +14,12 @@ def validate_snapshot(data):
     if not isinstance(data["locations"], list) or not data["locations"]:
         raise ValueError("snapshot must contain at least one location")
     for location in data["locations"]:
-        if set(location)!= LOCATION_KEYS:
+        if set(location)-{"evaluation"}!= LOCATION_KEYS:
             raise ValueError(f"invalid location fields for {location.get('name', 'unknown')}")
+        if "evaluation" in location:
+            report= location["evaluation"]
+            if not isinstance(report, dict) or any(h not in {"12", "24", "36"} or not isinstance(v, dict) or not isinstance(v.get("model"), dict) for h,v in report.items()):
+                raise ValueError("invalid station evaluation")
         if set(location["current_weather"])!= WEATHER_KEYS:
             raise ValueError("invalid current_weather fields")
         if set(location["fog_probabilities"])!= {"12h", "24h", "36h", "available"}:

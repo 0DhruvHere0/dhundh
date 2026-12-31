@@ -47,9 +47,10 @@ def load_live_predictions():
     engine= db.get_engine(database_url)
     records= {}
     with engine.connect() as connection:
-        query= select(db.Station.name, db.Prediction.issue_time, db.Prediction.target_time, db.Prediction.horizon, db.Prediction.probability, db.Prediction.model_version, db.Prediction.threshold).join(db.Station, db.Station.id==db.Prediction.station_id).order_by(db.Prediction.issue_time)
+        query= select(db.Station.name, db.Prediction.issue_time, db.Prediction.target_time, db.Prediction.horizon, db.Prediction.probability, db.Prediction.model_version, db.Prediction.threshold, db.VerificationResult.hit, db.VerificationResult.missed, db.VerificationResult.false_alarm, db.VerificationResult.correct_negative).outerjoin(db.VerificationResult, (db.VerificationResult.prediction_id==db.Prediction.id) & (db.VerificationResult.observed_at==db.Prediction.target_time)).join(db.Station, db.Station.id==db.Prediction.station_id).order_by(db.Prediction.issue_time)
         for row in connection.execute(query):
-            records.setdefault(row.name, []).append({"location": row.name, "issue_time": iso_timestamp(row.issue_time), "target_time": iso_timestamp(row.target_time), "horizon": row.horizon, "model_version": row.model_version, "probability": row.probability, "threshold": row.threshold, "model_available": row.probability is not None, "data_available": True})
+            outcome= next((name for name, flag in (("Hit", row.hit), ("Miss", row.missed), ("False alarm", row.false_alarm), ("Correct negative", row.correct_negative)) if flag==1), None)
+            records.setdefault(row.name, []).append({"outcome": outcome, "location": row.name, "issue_time": iso_timestamp(row.issue_time), "target_time": iso_timestamp(row.target_time), "horizon": row.horizon, "model_version": row.model_version, "probability": row.probability, "threshold": row.threshold, "model_available": row.probability is not None, "data_available": True})
     return records
 
 
@@ -71,7 +72,10 @@ def build_snapshot():
         entry["models"]["available"]= entry["fog_probabilities"]["available"]
         if entry["models"]["available"]:
             entry["models"]["version"]= next((record.get("model_version") for record in latest_by_horizon.values() if record.get("model_version")), None)
-        if reports:
+        evaluation_path= Path(__file__).resolve().parents[1]/"docs"/"evaluation-report.json"
+        if name==config.STATION and evaluation_path.is_file():
+            entry["evaluation"]= json.loads(evaluation_path.read_text())
+        if reports and name==config.STATION:
             historical= aggregate_historical(reports)
             entry["historical"]= historical
             entry["alerts"].append({"season": "2010-2023", "fog_hours": historical["fog_hours"], "coverage_pct": historical["coverage_pct"]})
