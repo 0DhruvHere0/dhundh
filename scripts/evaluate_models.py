@@ -40,14 +40,13 @@ def _events(times):
 
 def _records(frame, probabilities, threshold):
     predictions= [int(value>= threshold) for value in probabilities]
-    return [{"target": time, "fog": int(label), "probability": float(probability)} for time, label, probability in zip(frame["time"], frame["label"], probabilities)], predictions
+    return [{"target": time, "fog": int(label), "probability": float(probability)} for time, label, probability in zip(frame["valid_time"], frame["label"], probabilities)], predictions
 
 def _report(frame, probabilities, threshold):
     y_true= frame["label"].astype(int).tolist()
     report= metrics.evaluate(y_true, probabilities, threshold)
-    _, predictions= _records(frame, probabilities, threshold)
-    report.update(event_scores(frame["time"].tolist(), y_true, predictions))
-    records, _= _records(frame, probabilities, threshold)
+    records, predictions= _records(frame, probabilities, threshold)
+    report.update(event_scores(frame["valid_time"].tolist(), y_true, predictions))
     report["bootstrap_pr_auc"]= bootstrap_days(records, metric= "pr_auc", n_bootstrap= 1000, seed= 42)
     return report
 
@@ -61,6 +60,7 @@ def evaluate_dataset(dataset_path= "data/processed/training_dataset.parquet", mo
         target= f"target_{horizon}h"
         subset= frame[frame[target].notna()].copy()
         subset["label"]= (subset[target]< 1000.0).astype("int64")
+        subset["valid_time"]= (pd.to_datetime(subset["time"], utc=True)+pd.Timedelta(hours=horizon)).dt.strftime("%Y-%m-%dT%H:%M:%SZ")
         train, _, test= split_by_winter(subset)
         prevalence= float(train["label"].mean()) if len(train) else None
         baselines= {"climatology": _report(test, [prevalence]*len(test), 0.5) if prevalence is not None else None}
@@ -84,7 +84,9 @@ def evaluate_dataset(dataset_path= "data/processed/training_dataset.parquet", mo
         calibrator= model_metadata.get("calibrator")
         if calibrator:
             probabilities= [apply_isotonic(calibrator, value) for value in probabilities]
-        threshold= model_metadata.get("threshold") or 0.5
+        threshold= model_metadata.get("threshold")
+        if threshold is None:
+            threshold= 0.5
         reports[str(horizon)]= {"n_test": len(test), "fog_test": int(test["label"].sum()), "model": _report(test, probabilities, threshold), "raw_brier": metrics.brier_score(test["label"].tolist(), raw_probabilities), "raw_reliability": metrics.reliability(test["label"].tolist(), raw_probabilities), "baselines": baselines}
     output= Path(output_path)
     output.parent.mkdir(parents= True, exist_ok= True)

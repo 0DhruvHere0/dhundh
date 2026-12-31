@@ -53,3 +53,12 @@ def test_compare_input_distributions():
     assert summary["t2m"]["comparable"] is True
     assert summary["t2m"]["mean_a"]== 11.0
     assert summary["t2m"]["mean_b"]== 21.0
+
+
+def test_bootstrap_records_use_target_day_and_preserve_zero_threshold():
+    import pandas as pd
+    from scripts.evaluate_models import _records
+    frame= pd.DataFrame([{"time": "2024-01-01T18:00:00Z", "valid_time": "2024-01-02T06:00:00Z", "label": 0}])
+    records, warnings= _records(frame, [0.1], 0.0)
+    assert records[0]["target"]== "2024-01-02T06:00:00Z"
+    assert warnings== [1]
