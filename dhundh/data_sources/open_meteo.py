@@ -5,6 +5,7 @@ import time
 import requests
 
 BASE_URL= "https://api.open-meteo.com/v1/gfs"
+SINGLE_RUN_URL= "https://single-runs-api.open-meteo.com/v1/forecast"
 _last_request= time.time()
 FEATURE_VARIABLES= {
     "temperature_2m": "t2m",
@@ -80,11 +81,16 @@ def parse_time(text):
     return f"{match.group(1)}T{match.group(2)}:00:00Z"
 
 
-def fetch_hourly(lat=None, lon=None, start=None, end=None, vars=None, cache_dir=None):
+def fetch_hourly(lat=None, lon=None, start=None, end=None, vars=None, cache_dir=None, run_time=None):
     if vars is None:
         from dhundh import config
         vars= config.OPEN_METEO_VARS
-    url= build_query(lat, lon, start, end, vars)
+    if run_time:
+        from urllib.parse import urlencode
+        params= {"latitude": lat, "longitude": lon, "hourly": ",".join(vars), "models": "gfs_global", "run": run_time, "forecast_days": 3, "wind_speed_unit": "ms", "timezone": "GMT"}
+        url= SINGLE_RUN_URL + "?" + urlencode(params)
+    else:
+        url= build_query(lat, lon, start, end, vars)
     payload= fetch_json(url)
     units= payload.get("hourly_units", {})
     if payload.get("utc_offset_seconds", 0)!=0:
@@ -99,7 +105,7 @@ def fetch_hourly(lat=None, lon=None, start=None, end=None, vars=None, cache_dir=
         moment= parse_time(key)
         if not moment:
             continue
-        row= {"time": moment, "grid_latitude": payload.get("latitude"), "grid_longitude": payload.get("longitude")}
+        row= {"time": moment, "grid_latitude": payload.get("latitude"), "grid_longitude": payload.get("longitude"), "run_time": run_time}
         for var in vars:
             if var in ("wind_speed_10m", "wind_direction_10m"):
                 continue

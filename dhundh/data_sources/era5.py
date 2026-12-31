@@ -1,7 +1,9 @@
 import calendar
+import hashlib
 import json
 import os
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -153,6 +155,13 @@ def _write_manifest(path, manifest):
     temporary.write_text(json.dumps(manifest, indent= 2, sort_keys= True)+ "\n")
     temporary.replace(path)
 
+def file_sha256(path):
+    digest= hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for block in iter(lambda: handle.read(1024*1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
 def _manifest_key(dataset, request, target):
     return _request_key(dataset, request, target)
 
@@ -184,6 +193,9 @@ def download_request(dataset, request, target, attempts= 1, client_factory= None
         if not validate_netcdf(target, required_variables, required_pressure_levels, start, end):
             raise RuntimeError(f"CDS returned an invalid NetCDF file for {dataset}")
         manifest[key]["status"]= "successful"
+        manifest[key]["sha256"]= file_sha256(target)
+        manifest[key]["bytes"]= target.stat().st_size
+        manifest[key]["validated_at"]= datetime.now(timezone.utc).isoformat()
         _write_manifest(manifest_path, manifest)
         return target
     except Exception as error:

@@ -25,11 +25,16 @@ by field. Boundary-layer and cloud parameterizations differ between models.
 Matching units do not establish equivalent distributions or predictive skill.
 See [Open-Meteo GFS documentation](https://open-meteo.com/en/docs/gfs-api).
 
-The Forecast API stitches model runs. The stored issue time is the most
-recent nominal six-hour UTC cycle, and creation time records when Dhundh
-actually issued the prediction. This does not establish the upstream run's
-initialization time. Avoid retrospective backfilling from this endpoint.
-Use archived single-run inputs for strict run-based evaluation.
+Inference requests one `gfs_global` run from the
+[Single Runs API](https://open-meteo.com/en/docs/single-runs-api).
+The selected initialization is 12 hours before the nominal six-hour issue
+cycle. All backward tendencies use that same run. The run time and lead
+are stored with the input provenance. If the run is unavailable, inference
+fails closed without switching to a stitched forecast. The database creation
+time records when Dhundh stored the prediction. This selection does not prove
+the run was available at the nominal issue time. Use archived availability
+timestamps and GFS/ERA5 paired validation before making operational skill
+claims. Avoid retrospective backfilling.
 
 ## Persistence and verification
 

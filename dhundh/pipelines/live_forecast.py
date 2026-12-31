@@ -65,6 +65,7 @@ def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "mode
         horizons= config.LIVE_HORIZONS
     times= issue_times(now, count= 1)
     min_time= (dt.datetime.strptime(times[0], "%Y-%m-%dT%H:%M:%SZ")-dt.timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    run_time= (dt.datetime.strptime(times[0], "%Y-%m-%dT%H:%M:%SZ")-dt.timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M")
     max_time= times[-1]
     records= []
     seen= set()
@@ -76,7 +77,7 @@ def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "mode
             if fetcher is not None:
                 rows= fetcher(lat= lat, lon= lon, start= min_time, end= end_time)
             else:
-                rows= open_meteo.fetch_hourly(lat= lat, lon= lon, start= min_time, end= end_time)
+                rows= open_meteo.fetch_hourly(lat= lat, lon= lon, start= min_time, end= end_time, run_time= run_time)
         except Exception:
             records.append({"location": name, "error": "fetch_failed"})
             continue
@@ -107,6 +108,8 @@ def run_live_forecast(now=None, locations=None, horizons=None, models_dir= "mode
                     "input_source": "open-meteo-gfs",
                     "input_latitude": lat,
                     "input_longitude": lon,
+                    "run_time": next((r.get("run_time") for r in rows if r.get("run_time")), None),
+                    "lead_hours": 12 if fetcher is None else None,
                     "grid_latitude": next((r.get("grid_latitude") for r in rows if r.get("grid_latitude") is not None), None),
                     "grid_longitude": next((r.get("grid_longitude") for r in rows if r.get("grid_longitude") is not None), None),
                     "input_features": {var: row.get(var) for var in features.VARIABLES} if row is not None else None,

@@ -8,6 +8,18 @@ def test_gfs_rejects_unexpected_units(monkeypatch):
     with pytest.raises(ValueError, match="Unexpected GFS unit"):
         open_meteo.fetch_hourly(28.5, 77, "2020-01-01", "2020-01-01", vars= ["temperature_2m"])
 
+def test_single_run_request_preserves_initialization(monkeypatch):
+    urls= []
+    def response(url):
+        urls.append(url)
+        return {"hourly_units": {"temperature_2m": "°C"}, "hourly": {"time": ["2024-01-01T12:00"], "temperature_2m": [10]}}
+    monkeypatch.setattr(open_meteo, "fetch_json", response)
+    rows= open_meteo.fetch_hourly(28.5, 77, "2024-01-01", "2024-01-02", vars= ["temperature_2m"], run_time= "2024-01-01T00:00")
+    assert "single-runs-api.open-meteo.com" in urls[0]
+    assert "models=gfs_global" in urls[0]
+    assert "run=2024-01-01T00%3A00" in urls[0]
+    assert rows[0]["run_time"]=="2024-01-01T00:00"
+
 
 def test_build_query_uses_provider_variables_and_dates():
     url=open_meteo.build_query(
